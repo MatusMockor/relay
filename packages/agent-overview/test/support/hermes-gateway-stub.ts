@@ -96,11 +96,9 @@ export class HermesGatewayStub {
       }));
   }
 
-  storedRows(profile: string, { scope, query }: StubPayload): StubPayload[] {
+  storedRows(profile: string, { scope }: StubPayload): StubPayload[] {
     const rows = this.in(profile).filter(({ isLive }) => isLive === (scope === 'live'));
-    return rows
-      .filter(({ input }) => typeof query !== 'string' || input.id.includes(query))
-      .map((conversation) => conversation.listed());
+    return rows.map((conversation) => conversation.listed());
   }
 
   answer(client: WebSocket, { method, params }: StubCall): StubAnswer | null {

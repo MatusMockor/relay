@@ -27,6 +27,7 @@ export const agentsFixture = (): AgentOverview => [
         source: 'paperclip',
         id: 'newer-question',
         state: 'needsMe',
+        urgent: true,
         updatedAt: '2026-12-29T09:00:00.000Z',
       }),
     ],

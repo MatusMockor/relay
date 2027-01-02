@@ -50,7 +50,7 @@ describe('checks on the Discord page', () => {
     await expectState('Správa busy', 'Pracuje');
     await expectState('Správa asks', 'Čaká na teba');
     await expectState('Správa broken', 'Zlyhalo');
-    await expectState('Správa ready', 'Hotovo');
+    await expectState('Správa ready', 'Hotové');
     await expectState('Správa forgotten', 'Stav nezistený');
     expect(screen.queryByRole('button', { name: 'Pripojiť T3 Code' })).toBeNull();
 
@@ -129,7 +129,7 @@ describe('checks on the Discord page', () => {
         }),
       });
     });
-    await expectState('Správa busy', 'Hotovo');
+    await expectState('Správa busy', 'Hotové');
   });
 
   it('leads to T3 Code when the states cannot be read', async () => {

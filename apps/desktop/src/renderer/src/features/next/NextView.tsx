@@ -1,13 +1,16 @@
 import { useAccounts } from '@relay/client/react';
 import { Button } from '@relay/ui';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { INBOX } from '../../state/folders';
 import { setUi } from '../../state/ui-store';
 import { useVisibleAgentClient } from '../agents/use-agent-overview';
 import { useAgentStream } from '../agents/use-agent-stream';
+import { useRowKeptInView } from '../agents/use-row-kept-in-view';
 import { selectFolder } from '../mail/navigation';
 import { useActiveOptionScroll } from '../search/use-active-option-scroll';
 import type { NextItem } from './next-item';
+import { NewsLine } from './news/NewsLine';
+import { useNoteLooks } from './news/use-note-looks';
 import { NextEmpty } from './NextEmpty';
 import { NextNotices } from './NextNotices';
 import { rowIdOf } from './NextRow';
@@ -28,7 +31,10 @@ const selectItem = ({ key }: NextItem): void => {
 export function NextView() {
   const list = useNextList();
   const { sections, items, loading, filter, mail } = list;
-  useAgentStream(useVisibleAgentClient());
+  const box = useRef<HTMLDivElement>(null);
+  const agentClient = useVisibleAgentClient();
+  useAgentStream(agentClient);
+  useNoteLooks(list.agents.overview);
   const accounts = useAccounts().data;
   const byId = useMemo(
     () => new Map(accounts?.map((account) => [account.id, account])),
@@ -45,7 +51,8 @@ export function NextView() {
   const activeId = selected === null ? undefined : rowIdOf(selected);
   useNextKeys({ items, selected, onOpen: open });
   useActiveOptionScroll(activeId);
-  const empty = items.length === 0 && loading.size === 0;
+  useRowKeptInView(box, activeId);
+  const empty = items.length === 0 && loading.size === 0 && list.postponed === 0;
   const moreMail = mail.hasMore && sections.some(({ id }) => id === 'mail');
   return (
     <div className="nx" role="region" aria-label="Na rade">
@@ -54,11 +61,14 @@ export function NextView() {
         count={list.count}
         updatedAt={list.updatedAt}
         refreshing={refresh.isPending}
+        canStartWork={agentClient !== null}
         onRefresh={() => {
           refresh.mutate();
         }}
       />
+      <NewsLine runs={list.news.runs} only={list.news.only} />
       <div
+        ref={box}
         className="nx-list"
         id={nextTabIds(filter).panel}
         role="tabpanel"
@@ -77,6 +87,7 @@ export function NextView() {
             <NextSections
               sections={sections}
               loading={loading}
+              postponed={list.postponed}
               moreMail={moreMail}
               accounts={byId}
               selected={selected}

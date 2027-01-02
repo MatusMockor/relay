@@ -10,9 +10,6 @@ import {
 } from '@relay/shared/domain';
 import { AgentSourcePoller } from './agent-source-poller';
 
-export const VISIBLE_REFRESH_MS = 15_000;
-export const BACKGROUND_REFRESH_MS = 5 * 60_000;
-
 export interface AgentOverviewServiceDeps {
   readonly deviceSettings: Pick<DeviceSettingsStore, 'get' | 'onChange'>;
   readonly loadSources: () => Promise<readonly AgentSource[]>;
@@ -141,7 +138,7 @@ export class AgentOverviewService {
       collector: this.deps.collector,
       timers: this.deps.timers,
       now: this.deps.now,
-      intervalMs: () => (this.views > 0 ? VISIBLE_REFRESH_MS : BACKGROUND_REFRESH_MS),
+      isVisible: () => this.views > 0,
       publish: (snapshot) => {
         this.changes.publish({ type: 'source.changed', snapshot });
       },

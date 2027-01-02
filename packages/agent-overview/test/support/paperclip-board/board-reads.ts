@@ -44,6 +44,9 @@ export const readRoutes = (board: PaperclipBoard): BoardRoute[] => {
         documentSummaries: ofIssue(board.documents, issue).map(
           ({ body: _body, ...summary }) => summary,
         ),
+        workProducts: ofIssue(board.files, issue)
+          .filter(({ createdByAgentId }) => createdByAgentId !== null)
+          .map(({ id }) => ({ id, type: 'artifact' })),
         ...(issue.status === 'in_review'
           ? { reviewAttention: { state: board.isStalled(issue) ? 'stalled' : 'covered' } }
           : {}),

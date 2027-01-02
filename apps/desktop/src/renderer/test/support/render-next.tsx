@@ -10,7 +10,9 @@ import { openContextMenu } from '../../src/features/context-menu/context-menu-st
 import { MailActionsProvider } from '../../src/features/mail/MailActionsProvider';
 import { resetNextList } from '../../src/features/next/next-list-store';
 import { NextView } from '../../src/features/next/NextView';
+import { reloadLastCheck } from '../../src/features/next/news/last-check-store';
 import { reloadSeenRuns } from '../../src/features/next/seen-runs-store';
+import { reloadPostponedRuns } from '../../src/features/agents/postponed/postponed-store';
 import { createBrowserPlatform } from '../../src/platform/BrowserPlatform';
 import { SessionController } from '../../src/session/SessionController';
 import { useSessionStore } from '../../src/session/session-store';
@@ -82,6 +84,8 @@ export const resetNext = (): void => {
   resetStores();
   resetNextList();
   reloadSeenRuns();
+  reloadLastCheck();
+  reloadPostponedRuns();
 };
 
 export const nextRegion = () => within(screen.getByRole('region', { name: 'Na rade' }));

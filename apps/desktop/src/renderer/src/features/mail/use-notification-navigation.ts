@@ -17,7 +17,7 @@ const CLOSABLE_OVERLAYS: ReadonlySet<OverlayState['kind']> = new Set([
   'accounts',
 ]);
 
-const closesOnThreadOpen = (overlay: OverlayState | null): boolean => {
+export const closesOnThreadOpen = (overlay: OverlayState | null): boolean => {
   if (overlay === null || !CLOSABLE_OVERLAYS.has(overlay.kind)) {
     return false;
   }

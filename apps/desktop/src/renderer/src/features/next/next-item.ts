@@ -26,7 +26,7 @@ export interface MailItem extends NextItemBase {
 
 export type NextItem = MessageItem | RunItem | MailItem;
 
-export type NextSectionId = 'messages' | 'attention' | 'threads' | 'done' | 'mail';
+export type NextSectionId = 'messages' | 'attention' | 'postponed' | 'threads' | 'done' | 'mail';
 
 export interface NextSection {
   readonly id: NextSectionId;

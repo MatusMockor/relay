@@ -69,6 +69,7 @@ export interface BoardFile {
   sha256: string;
   createdByAgentId: string | null;
   createdByUserId: string | null;
+  createdAt: string;
   bytes: Buffer;
 }
 
@@ -102,12 +103,16 @@ export interface BoardRun {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+  errorCode?: string;
+  retryOfRunId?: string | null;
 }
 
 export interface BoardAgent {
   id: string;
   name: string;
   status: string;
+  role?: string;
+  title?: string | null;
 }
 
 export interface BoardWake {

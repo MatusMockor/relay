@@ -1,9 +1,10 @@
 import { toIso } from '../../core/timestamp';
+import { isFailedTurn } from '../turn-ending';
 import type { HermesRow } from './hermes-work-schemas';
 import { ownEntry } from './own-entry';
 import { readOwnMessage } from './own-message';
 import { isFailedResult } from './tool-failures';
-import { isUnrunCommand } from './unrun-command';
+import { isFailedCommand } from './command-failure';
 import { toolItemId, type WorkItem } from './work-items';
 
 const HIDDEN_KINDS = new Set(['hidden', 'internal_notification']);
@@ -50,10 +51,11 @@ const isHidden = (row: HermesRow): boolean =>
   (row.role === 'user' && HEARTBEAT.test(row.text?.trim() ?? ''));
 
 const noteOf = (row: HermesRow, label: string): WorkItem => {
-  const failed = row.display_kind === 'failed_turn';
-  const detail = failed
-    ? (row.display_metadata?.error ?? row.text)
-    : row.display_metadata?.display_text;
+  const failed = isFailedTurn(row);
+  const detail =
+    row.display_kind === 'failed_turn'
+      ? (row.display_metadata?.error ?? row.text)
+      : row.display_metadata?.display_text;
   return {
     kind: 'note',
     id: rowIdOf(row),
@@ -94,8 +96,8 @@ export const rowKeyOf = (row: HermesRow): string =>
     ? toolItemId(row.tool_call_id ?? `${row.name ?? ''}-${String(row.timestamp ?? 0)}`)
     : rowIdOf(row);
 
-const hasFailed = ({ name, content, has_not_run: hasNotRun }: HermesRow): boolean =>
-  hasNotRun === true || isFailedResult(content) || isUnrunCommand(name, content);
+const hasFailed = ({ name, content, has_failed: isKnownFailure }: HermesRow): boolean =>
+  isKnownFailure === true || isFailedResult(content) || isFailedCommand(name, content);
 
 export const itemOfRow = (row: HermesRow): WorkItem | null => {
   if (isHidden(row)) {
@@ -111,6 +113,7 @@ export const itemOfRow = (row: HermesRow): WorkItem | null => {
       at: momentOf(row.timestamp),
       name: row.name ?? 'nástroj',
       context: row.context?.trim() ?? '',
+      path: row.args?.path?.trim() || null,
       state: hasFailed(row) ? 'failed' : 'done',
     };
   }

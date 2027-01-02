@@ -1,9 +1,10 @@
 import type { AgentOverview, AgentRun, AgentRunState, AgentSourceKind } from '@relay/shared';
+import { runsInState } from './run-order';
 import { RUN_STATE } from './source-meta';
 import { snapshotsOf } from './use-visible-overview';
 
 export interface AgentRunGroup {
-  readonly state: AgentRunState;
+  readonly state: AgentRunState | 'postponed';
   readonly label: string;
   readonly runs: readonly AgentRun[];
 }
@@ -16,17 +17,12 @@ export interface AgentRunList {
 
 const ORDER: readonly AgentRunState[] = ['needsMe', 'failed', 'working', 'done'];
 
-const newestFirst = (left: AgentRun, right: AgentRun): number =>
-  Date.parse(right.updatedAt) - Date.parse(left.updatedAt) || left.id.localeCompare(right.id);
-
-const groupRuns = (overview: AgentOverview): AgentRunGroup[] => {
-  const runs = overview.flatMap((snapshot) => snapshot.runs).sort(newestFirst);
-  return ORDER.map((state) => ({
+const groupRuns = (overview: AgentOverview): AgentRunGroup[] =>
+  ORDER.map((state) => ({
     state,
     label: RUN_STATE[state].label,
-    runs: runs.filter((run) => run.state === state),
+    runs: runsInState(overview, state),
   })).filter((group) => group.runs.length > 0);
-};
 
 const listOf = (overview: AgentOverview): AgentRunList => {
   const groups = groupRuns(overview);

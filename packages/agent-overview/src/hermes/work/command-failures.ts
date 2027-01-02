@@ -1,7 +1,7 @@
 import type { HermesWorkRef } from '@relay/shared/domain';
 import type { StoredMessage, StoredMessages } from './hermes-stored-messages';
 import type { HermesRow, HermesTranscript } from './hermes-work-schemas';
-import { isCommand, isUnrunCommand } from './unrun-command';
+import { isCommand, isFailedCommand } from './command-failure';
 
 const TIMEOUT_MS = 3_000;
 const MAX_PAGES = 25;
@@ -12,13 +12,13 @@ type Call = Pick<StoredMessage, 'tool_call_id' | 'timestamp'>;
 const keyOf = ({ profile, sessionId }: HermesWorkRef, call: Call): string =>
   JSON.stringify([profile, sessionId, call.tool_call_id, call.timestamp]);
 
-const hasNotRun = ({ tool_name: name, effect_disposition: effect, content }: StoredMessage) =>
-  effect === 'none' || isUnrunCommand(name, content);
+const hasFailed = ({ tool_name: name, effect_disposition: effect, content }: StoredMessage) =>
+  effect === 'none' || isFailedCommand(name, content);
 
 const lacksResult = ({ role, name, tool_call_id: id, content }: HermesRow): boolean =>
   role === 'tool' && isCommand(name) && Boolean(id) && (content ?? null) === null;
 
-export class UnrunCommands {
+export class CommandFailures {
   private readonly verdicts = new Map<string, boolean>();
 
   constructor(
@@ -37,11 +37,11 @@ export class UnrunCommands {
       const limit = AbortSignal.any([signal, this.lifetime, AbortSignal.timeout(TIMEOUT_MS)]);
       await this.learn(ref, unknown, limit).catch(() => undefined);
     }
-    const isUnrun = (row: HermesRow) =>
+    const isFailed = (row: HermesRow) =>
       lacksResult(row) && this.verdicts.get(keyOf(ref, row)) === true;
     return {
       ...page,
-      rows: page.rows.map((row) => (isUnrun(row) ? { ...row, has_not_run: true } : row)),
+      rows: page.rows.map((row) => (isFailed(row) ? { ...row, has_failed: true } : row)),
     };
   }
 
@@ -56,7 +56,7 @@ export class UnrunCommands {
       messages.forEach((message) => {
         const key = keyOf(ref, message);
         if (message.role === 'tool' && unknown.delete(key)) {
-          this.remember(key, hasNotRun(message));
+          this.remember(key, hasFailed(message));
         }
       });
       cursor = pagination.next_cursor ?? null;

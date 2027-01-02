@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { parseJson } from '../../http/parse-reply';
 import type { HermesEvent } from './hermes-work-frames';
-import { isUnrunCommand } from './unrun-command';
+import { isFailedCommand } from './command-failure';
 import { toolItemId } from './work-items';
 
 const FinishedToolSchema = z.object({
@@ -23,7 +23,7 @@ export const isFailedResult = (content: unknown): boolean => {
 };
 
 export const isFailedCall = ({ name, is_error: isError, result }: ToolOutcome): boolean =>
-  isError === true || isUnrunCommand(name, result);
+  isError === true || isFailedCommand(name, result);
 
 export class ToolFailures {
   private readonly ids = new Set<string>();

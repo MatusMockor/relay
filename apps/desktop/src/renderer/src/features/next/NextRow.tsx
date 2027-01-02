@@ -3,6 +3,10 @@ import type { MailAccount, SourceKey } from '@relay/shared';
 import { cx, Icon } from '@relay/ui';
 import type { ReactNode } from 'react';
 import { isOutdated } from '../agents/outdated-runs';
+import { runNote } from '../agents/run-note';
+import { RunNoteText } from '../agents/RunNoteText';
+import { runStatus } from '../agents/run-words';
+import { SOURCE_NAME } from '../agents/source-meta';
 import { SourceLogo } from '../connect/SourceLogo';
 import { snippetOf } from './message-snippet';
 import type { MailItem, MessageItem, NextItem, RunItem } from './next-item';
@@ -11,7 +15,6 @@ import {
   messageKind,
   messagePlace,
   OUTDATED_LABEL,
-  RUN_STATE,
   runPlace,
   senderOf,
   subjectOf,
@@ -65,17 +68,21 @@ const messageParts = (item: MessageItem): RowParts => {
   };
 };
 
-const runParts = (item: RunItem): RowParts => {
-  const { tone, label } = RUN_STATE[item.run.state];
+const runParts = (item: RunItem, now: Date): RowParts => {
+  const { run, fromDiscord } = item;
+  const { tone, label } = runStatus(run.state, run.ending);
+  const note = runNote(run, now);
+  const place = runPlace(item, note);
   return {
-    image: <SourceTile source={item.fromDiscord ? 'discord' : item.run.source} />,
+    image: <SourceTile source={fromDiscord ? 'discord' : run.source} />,
     title: (
       <>
-        <b>{item.run.title}</b>
-        {isOutdated(item.run) ? <span className="chip nx-old">{OUTDATED_LABEL}</span> : null}
+        <b>{run.title}</b>
+        <span className="sr-only">{`, ${SOURCE_NAME[run.source]},`}</span>
+        {isOutdated(run) ? <span className="chip nx-old">{OUTDATED_LABEL}</span> : null}
       </>
     ),
-    second: runPlace(item),
+    second: <RunNoteText note={note} place={place === '' ? null : place} shownPlace />,
     state: (
       <span className={`nx-state nx-state-${tone}`}>
         <i aria-hidden="true" />
@@ -97,11 +104,11 @@ const mailParts = ({ thread }: MailItem, account: MailAccount | undefined): RowP
   state: null,
 });
 
-const partsOf = (item: NextItem, account: MailAccount | undefined): RowParts => {
+const partsOf = (item: NextItem, account: MailAccount | undefined, now: Date): RowParts => {
   if (item.kind === 'message') {
     return messageParts(item);
   }
-  return item.kind === 'run' ? runParts(item) : mailParts(item, account);
+  return item.kind === 'run' ? runParts(item, now) : mailParts(item, account);
 };
 
 export interface NextRowProps {
@@ -114,7 +121,7 @@ export interface NextRowProps {
 }
 
 export function NextRow({ item, account, selected, now, onSelect, onOpen }: NextRowProps) {
-  const { image, title, second, state } = partsOf(item, account);
+  const { image, title, second, state } = partsOf(item, account, now);
   return (
     <div
       id={rowIdOf(item.key)}

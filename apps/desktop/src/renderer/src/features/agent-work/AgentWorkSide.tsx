@@ -3,10 +3,11 @@ import type { AgentWorkDetail, AgentWorkRef } from '@relay/shared';
 import { Button, Icon, Status } from '@relay/ui';
 import { useAppContext } from '../../data/hooks/services-context';
 import { openAgentWorkOf } from '../../state/folders';
-import { setUi, useUiStore } from '../../state/ui-store';
+import { useUiStore } from '../../state/ui-store';
 import { AgentSourceLogo } from '../agents/AgentSourceLogo';
 import { dayAndTime } from '../agents/run-time';
 import { RUN_STATE, SOURCE_NAME } from '../agents/source-meta';
+import { openNewWork } from '../new-work/open-new-work';
 import { isGone } from './live/work-problem';
 import { isCurrent, type WorkState } from './live/work-state';
 import { useWork } from './live/work-store';
@@ -30,12 +31,12 @@ const factsOf = (detail: AgentWorkDetail, now: Date): readonly Fact[] => {
       ];
 };
 
-function NewConversation() {
+function NewConversation({ profile }: { readonly profile: string }) {
   return (
     <Button
       className="ag-open"
       onClick={() => {
-        setUi({ overlay: { kind: 'newWork', source: 'hermes' } });
+        openNewWork({ source: 'hermes', profile });
       }}
     >
       <Icon name="plus" size={14} />
@@ -84,7 +85,7 @@ function WorkSummary({ detail, work }: WorkSummaryProps) {
           ),
         )}
       </dl>
-      {ref.source === 'hermes' ? <NewConversation /> : null}
+      {ref.source === 'hermes' ? <NewConversation profile={ref.profile} /> : null}
       {agent === null || ref.source === 'hermes' ? null : (
         <WorkAgent
           key={`${agent.id}:${agent.state}`}
@@ -106,7 +107,7 @@ function OpenWorkSide({ work }: { readonly work: AgentWorkRef }) {
       {detail === null || isGone(problem) ? (
         <section className="ag-sum">
           <p>{problem === null ? 'Detail sa ukáže, keď sa načíta.' : problem.message}</p>
-          {work.source === 'hermes' ? <NewConversation /> : null}
+          {work.source === 'hermes' ? <NewConversation profile={work.profile} /> : null}
         </section>
       ) : (
         <>

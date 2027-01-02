@@ -5,7 +5,13 @@ import { HermesFrameSchema } from './hermes-schemas';
 
 const PROTOCOL = 'hermes-gateway-v1';
 const TICKET_PREFIX = 'hermes-gateway-ticket.';
-const READ_METHODS = ['profiles.list', 'session.active_list', 'session.list'] as const;
+const CALL_TIMEOUT_MS = 10_000;
+const READ_METHODS = [
+  'profiles.list',
+  'session.active_list',
+  'session.list',
+  'session.events.since',
+] as const;
 
 export type HermesReadMethod = (typeof READ_METHODS)[number];
 
@@ -27,14 +33,15 @@ export class HermesSocket {
 
   private constructor(
     private readonly socket: WebSocket,
-    signal: AbortSignal,
+    private readonly timeoutMs: number,
+    lifetime: AbortSignal,
   ) {
     const close = () => {
       this.close();
     };
-    signal.addEventListener('abort', close, { once: true });
+    lifetime.addEventListener('abort', close, { once: true });
     this.release = () => {
-      signal.removeEventListener('abort', close);
+      lifetime.removeEventListener('abort', close);
     };
     socket.addEventListener('message', (event: MessageEvent<unknown>) => {
       this.receive(event.data);
@@ -43,7 +50,13 @@ export class HermesSocket {
     socket.addEventListener('error', close);
   }
 
-  static open(url: URL, ticket: string, signal: AbortSignal): Promise<HermesSocket> {
+  static open(
+    url: URL,
+    ticket: string,
+    signal: AbortSignal,
+    lifetime: AbortSignal = signal,
+    timeoutMs = CALL_TIMEOUT_MS,
+  ): Promise<HermesSocket> {
     return new Promise((resolve, reject) => {
       const socket = new WebSocket(url, [PROTOCOL, `${TICKET_PREFIX}${ticket}`]);
       const fail = () => {
@@ -60,7 +73,7 @@ export class HermesSocket {
         'open',
         () => {
           signal.removeEventListener('abort', abort);
-          resolve(new HermesSocket(socket, signal));
+          resolve(new HermesSocket(socket, timeoutMs, lifetime));
         },
         { once: true },
       );
@@ -69,6 +82,10 @@ export class HermesSocket {
         abort();
       }
     });
+  }
+
+  get isOpen(): boolean {
+    return this.socket.readyState === WebSocket.OPEN;
   }
 
   async call<Schema extends z.ZodType>(
@@ -84,10 +101,11 @@ export class HermesSocket {
 
   close(): void {
     this.release();
-    this.pending.forEach((call) => {
+    const calls = [...this.pending.values()];
+    this.pending.clear();
+    calls.forEach((call) => {
       call.reject(disconnected());
     });
-    this.pending.clear();
     this.socket.close();
   }
 
@@ -95,13 +113,25 @@ export class HermesSocket {
     method: HermesReadMethod,
     params: Readonly<Record<string, unknown>>,
   ): Promise<unknown> {
-    if (this.socket.readyState !== WebSocket.OPEN) {
+    if (!this.isOpen) {
       return Promise.reject(disconnected());
     }
     const id = this.nextId;
     this.nextId += 1;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        this.close();
+      }, this.timeoutMs);
+      this.pending.set(id, {
+        resolve: (result) => {
+          clearTimeout(timer);
+          resolve(result);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
       this.socket.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }));
     });
   }
