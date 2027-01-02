@@ -56,6 +56,7 @@ export function AgentPane({ source, client, sources, asked, shortcut, onChosen }
   };
   useStartShortcut(shortcut, start);
   const { replaced, gone } = choice;
+  const asking = uncertain === null && !sending && (replaced || gone);
   const closed = uncertain === null ? null : whyNotRepeat(state.attempt, replaced, lostFiles);
   const paused = source === 'paperclip' && choice.agent?.paused === true;
   return (
@@ -69,17 +70,17 @@ export function AgentPane({ source, client, sources, asked, shortcut, onChosen }
           onChosen={onChosen}
         />
       ) : null}
-      <WorkText placeholder={copy.placeholder} maxLength={MAX_AGENT_WORK_TEXT}>
-        <WorkFiles />
-      </WorkText>
-      {phase.kind === 'failed' ? (
-        <p className="nw-bad" role="alert">{`${copy.failed} ${phase.message}`}</p>
-      ) : null}
-      {uncertain === null && !sending && (replaced || gone) ? (
+      {asking ? (
         <p className="nw-bad" role="status">
           {replaced ? REPLACED.choose(SOURCE_NAME[source]) : GONE[source]}
         </p>
       ) : null}
+      {phase.kind === 'failed' ? (
+        <p className="nw-bad" role="alert">{`${copy.failed} ${phase.message}`}</p>
+      ) : null}
+      <WorkText placeholder={copy.placeholder} maxLength={MAX_AGENT_WORK_TEXT}>
+        <WorkFiles />
+      </WorkText>
       {uncertain !== null && closed !== null ? (
         <UncertainNotice
           phase={{ ...uncertain, message: closed, check: UNCHECKED }}
@@ -98,7 +99,7 @@ export function AgentPane({ source, client, sources, asked, shortcut, onChosen }
         />
       )}
       <AvailabilityNote source={source} availability={availability} />
-      {uncertain === null && reachable ? (
+      {uncertain === null && reachable && !asking ? (
         <p className="lch-note">{paused ? PAUSED_NOTE : copy.note}</p>
       ) : null}
       <WorkFooter cancelLabel={uncertain === null ? 'Zrušiť' : 'Zavrieť'} onCancel={closeNewWork}>
