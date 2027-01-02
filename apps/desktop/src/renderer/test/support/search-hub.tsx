@@ -14,6 +14,7 @@ import { ChatGate } from '../../src/data/hooks/ChatGate';
 import { AppContextProvider, ServicesProvider } from '../../src/data/hooks/services-context';
 import { AgentsView } from '../../src/features/agents/AgentsView';
 import { openContextMenu } from '../../src/features/context-menu/context-menu-store';
+import { useKeyboard } from '../../src/features/keyboard/use-keyboard';
 import { MailActionsProvider } from '../../src/features/mail/MailActionsProvider';
 import { CommandPalette } from '../../src/features/palette/CommandPalette';
 import { SearchPalette } from '../../src/features/search/SearchPalette';
@@ -95,11 +96,17 @@ export interface SearchHubOptions {
   readonly chat?: Partial<ChatClient>;
   readonly folder?: Folder;
   readonly withAgentsView?: boolean;
+  readonly withKeys?: boolean;
 }
 
 export interface SearchHub {
   readonly opened: readonly string[];
   readonly calls: readonly string[];
+}
+
+function Keys() {
+  useKeyboard();
+  return null;
 }
 
 function Palettes() {
@@ -143,6 +150,7 @@ export const renderSearchHub = ({
   chat = {},
   folder = NEXT,
   withAgentsView = true,
+  withKeys = false,
 }: SearchHubOptions = {}): SearchHub => {
   const opened: string[] = [];
   const calls: string[] = [];
@@ -175,6 +183,7 @@ export const renderSearchHub = ({
             <MailActionsProvider>
               {withAgentsView ? <AgentsView source={null} /> : null}
               <Palettes />
+              {withKeys ? <Keys /> : null}
             </MailActionsProvider>
           </ChatGate>
         </ServicesProvider>
