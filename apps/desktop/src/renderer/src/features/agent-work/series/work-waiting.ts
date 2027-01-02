@@ -2,6 +2,7 @@ import { type AgentWorkDetail, type AgentWorkRef, agentWorkKeyOf } from '@relay/
 import { openAgentWorkOf } from '../../../state/folders';
 import { useUiStore } from '../../../state/ui-store';
 import { EMPTY_WORK_COMPOSER, workComposerOf } from '../composer/work-composer-store';
+import { isCurrent } from '../live/work-state';
 import { workSlot } from '../live/work-store';
 import { decisionOf, decisionsOf } from '../requests/decision-store';
 
@@ -17,11 +18,12 @@ const hasUnsettled = (work: AgentWorkRef): boolean =>
   Object.values(decisionsOf(work)).some(({ kind }) => UNSETTLED.has(kind));
 
 export const isWorkWaiting = (work: AgentWorkRef): boolean | null => {
-  const { detail, problem } = workSlot(work).read();
+  const state = workSlot(work).read();
+  const { detail } = state;
   if (hasUnsettled(work)) {
     return true;
   }
-  if (detail === null || problem !== null) {
+  if (detail === null || !isCurrent(state)) {
     return null;
   }
   return openRequestsOf(work, detail).length > 0 || isStuck(detail);
@@ -61,6 +63,6 @@ export const isShown = (work: AgentWorkRef): boolean => {
 export const canLeaveByItself = (work: AgentWorkRef): boolean =>
   isShown(work) &&
   useUiStore.getState().overlay === null &&
-  workSlot(work).read().problem === null &&
+  isCurrent(workSlot(work).read()) &&
   !hasUnsent(work) &&
   !hasUnsettled(work);

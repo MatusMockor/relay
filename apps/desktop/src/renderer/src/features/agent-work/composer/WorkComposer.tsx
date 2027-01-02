@@ -74,7 +74,7 @@ export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
     settleIfDelivered(opened, detail);
   }, [detail, opened, send]);
   useEffect(() => {
-    if (fresh && problem === null) {
+    if (isCurrent({ problem, fresh })) {
       keepReasonsOf(
         work,
         detail.requests.map(({ id }) => id),

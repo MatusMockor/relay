@@ -46,7 +46,8 @@ function WorkHead({ state }: { readonly state: WorkState }) {
   );
 }
 
-function WorkContent({ detail, problem, earlier, fresh }: WorkState) {
+function WorkContent(state: WorkState) {
+  const { detail, problem, earlier, fresh } = state;
   const { work, watcher } = useOpenedWork();
   const retry = () => {
     watcher.restart();
@@ -148,7 +149,7 @@ export function OpenedWorkView({ work, client }: OpenedWorkViewProps) {
               <WorkDocumentPane key={documentKey} documentKey={documentKey} />
             )}
           </div>
-          <SettledPresses mark={state.detail === null ? null : workKey} arrived={arrived}>
+          <SettledPresses mark={isCurrent(state) ? workKey : null} arrived={arrived}>
             <WorkActs state={state} reading={documentKey !== null} />
           </SettledPresses>
         </section>

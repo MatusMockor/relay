@@ -2,8 +2,8 @@ import type { AgentWorkRef } from '@relay/shared';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
 import { resetWorkComposers } from '../../src/features/agent-work/composer/work-composer-store';
-import { resetWorkMemory } from '../../src/features/agent-work/live/work-store';
 import { resetPresses } from '../../src/features/agent-work/press/press-clock';
+import { resetWorkMemory } from '../../src/features/agent-work/live/work-store';
 import { resetDecisions } from '../../src/features/agent-work/requests/decision-store';
 import { resetRetries } from '../../src/features/agent-work/retry/retry-store';
 import { resetSeries } from '../../src/features/agent-work/series/series-store';
@@ -19,11 +19,11 @@ export const resetWork = (): void => {
   resetNext();
   resetWorkComposers();
   resetDecisions();
-  resetWorkMemory();
   resetPresses();
   resetRetries();
   resetSeries();
   forgetArrival();
+  resetWorkMemory();
 };
 
 export const renderWith = (
