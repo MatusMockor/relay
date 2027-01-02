@@ -78,6 +78,7 @@ export function WorkFeed({ detail, earlier, fresh }: WorkFeedProps) {
     feed,
     toggles,
     opensAt,
+    fresh,
     focus: focus.focus,
   });
   const older = {

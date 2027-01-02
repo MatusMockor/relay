@@ -123,6 +123,34 @@ describe('a finished result', () => {
     expect(rowTitled(HERMES_TITLE)).toBeUndefined();
   });
 
+  it('stays while a document covers the detail and leaves once the detail is shown', async () => {
+    const stub = await showResults();
+    stub.documents = { report: { title: 'Správa', markdown: 'Obsah správy', at: null } };
+    act(() => {
+      stub.setDetail(hermesDetail({ state: 'working', working: true }));
+    });
+    await screen.findByRole('feed');
+    act(() => {
+      setUi({ workDocument: 'report' });
+    });
+    await screen.findByText('Obsah správy');
+    act(() => {
+      stub.setDetail(finishedDetail());
+    });
+    await settled();
+    await backToNext();
+    expect(rowTitled(HERMES_TITLE)).toBeDefined();
+
+    openWork(HERMES_WORK);
+    await screen.findByText('Obsah správy');
+    act(() => {
+      setUi({ workDocument: null });
+    });
+    await settled();
+    await backToNext();
+    expect(rowTitled(HERMES_TITLE)).toBeUndefined();
+  });
+
   it('stays when the overview knew the end before the opened detail', async () => {
     const { stub, agents } = await shown(
       { ...RESULT, state: 'working', ending: null, updatedAt: '2026-12-29T10:50:00.000Z' },
