@@ -137,15 +137,19 @@ const turnOff = async (context: FarmContext): Promise<void> => {
   const { agents, page } = context;
   const settings = await openSettings(page, 'notifications');
   for (const name of ['Čaká na mňa', 'Zlyhanie']) {
-    await settings.getByRole('switch', { name, exact: true, checked: true }).waitFor();
+    await settings
+      .getByRole('switch', { name: `Upozorniť: ${name}`, exact: true, checked: true })
+      .waitFor();
   }
-  await settings.getByRole('switch', { name: 'Dokončenie', exact: true, checked: false }).waitFor();
+  await settings
+    .getByRole('switch', { name: 'Upozorniť: Dokončenie', exact: true, checked: false })
+    .waitFor();
   await settings.getByRole('switch', { name: SOURCES.paperclip }).first().waitFor();
   await takeThemed(context, '8 notification settings');
-  await setSwitch(settings, 'Čaká na mňa', false);
+  await setSwitch(settings, 'Upozorniť: Čaká na mňa', false);
   await closeSettings(page);
   await noticesAfter(context, () => agents.paperclip.issues.push(waits(NOTICED.off)), 0);
-  await setSwitch(await openSettings(page, 'notifications'), 'Čaká na mňa', true);
+  await setSwitch(await openSettings(page, 'notifications'), 'Upozorniť: Čaká na mňa', true);
   await closeSettings(page);
 };
 
