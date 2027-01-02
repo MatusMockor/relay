@@ -79,8 +79,10 @@ const offerLastUsed = async (context: FarmContext): Promise<void> => {
   await openNext(page);
   const dialog = await openNewWork(page);
   await tile(dialog, SOURCES.paperclip).click();
-  await agentPicker(dialog).click();
-  const first = page.getByRole('listbox').getByRole('option').first();
+  const picker = agentPicker(dialog);
+  await picker.click();
+  const list = (await picker.getAttribute('aria-controls')) ?? '';
+  const first = page.locator(`[id="${list}"]`).getByRole('option').first();
   await first.waitFor();
   assert.ok((await first.innerText()).includes(TEAM.designer.name), 'the last used agent is first');
 };
