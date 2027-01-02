@@ -114,4 +114,14 @@ describe('runs put aside', () => {
 
     expect(usePostponedStore.getState().records).toEqual([]);
   });
+
+  it('keeps a hidden failure while the service only says that nothing runs', () => {
+    const broken = failed({ source: 'hermes' });
+    const idle = failed({ source: 'hermes', state: 'done', detail: null, ending: 'idle' });
+    const kept = postponedAfterReading(aside(broken, null), reading(idle, 5), at(5));
+
+    expect(postponedRecord(kept, broken, at(10))).not.toBeNull();
+    const again = { ...idle, updatedAt: at(30).toISOString() };
+    expect(postponedAfterReading(kept, reading(again, 31), at(31))).toEqual([]);
+  });
 });
