@@ -65,7 +65,13 @@ export type OverlayState =
   | { readonly kind: 'palette' }
   | { readonly kind: 'search'; readonly query?: string }
   | { readonly kind: 'shortcuts' }
-  | { readonly kind: 'newWork'; readonly source: AgentSourceKind | null }
+  | {
+      readonly kind: 'newWork';
+      readonly source: AgentSourceKind | null;
+      readonly profile?: string;
+      readonly companyId?: string;
+      readonly agentId?: string;
+    }
   | SettingsOverlay
   | { readonly kind: 'compose'; readonly init: ComposeInit; readonly scope: AccountScope }
   | { readonly kind: 'remind'; readonly threadId: ThreadId; readonly anchor: AnchorRect }

@@ -2,7 +2,7 @@ import type { AgentOverviewSetup, AgentWorkTargets, DeviceSettings } from '@rela
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
 import { NewWorkDialog } from '../../src/features/new-work/NewWorkDialog';
-import { openNewWork } from '../../src/features/new-work/open-new-work';
+import { type NewWorkRequest, openNewWork } from '../../src/features/new-work/open-new-work';
 import { reloadLastChoice } from '../../src/features/new-work/state/last-choice';
 import { reloadNewWork } from '../../src/features/new-work/state/new-work-store';
 import { useUiStore } from '../../src/state/ui-store';
@@ -90,10 +90,11 @@ export const newWorkFixture = () => {
 export type NewWorkFixture = ReturnType<typeof newWorkFixture>;
 
 export const openDialog = async (
-  source: Parameters<typeof openNewWork>[0] = null,
+  source: NewWorkRequest['source'] = null,
+  recipient: Omit<NewWorkRequest, 'source'> = {},
 ): Promise<HTMLElement> => {
   act(() => {
-    openNewWork(source);
+    openNewWork({ source, ...recipient });
   });
   return screen.findByRole('dialog', { name: 'Nová práca' });
 };

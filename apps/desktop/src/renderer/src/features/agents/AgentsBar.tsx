@@ -33,7 +33,7 @@ export function AgentsBar({ source, sources, lastRead, refreshing, onRefresh }: 
       <Button
         className="nw-open"
         onClick={() => {
-          openNewWork(source);
+          openNewWork({ source });
         }}
       >
         <Icon name="plus" size={14} />
