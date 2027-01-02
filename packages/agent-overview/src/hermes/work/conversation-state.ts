@@ -185,6 +185,7 @@ export class ConversationState {
         hasError: this.error !== null,
         turn: this.turn,
         rows: this.window.rows,
+        hasEarlier: this.window.hasEarlier,
       }),
       place: this.place,
       code: null,
