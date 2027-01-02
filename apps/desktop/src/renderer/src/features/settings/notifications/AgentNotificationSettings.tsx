@@ -25,8 +25,9 @@ function AgentSwitches({ sources }: { readonly sources: readonly AgentSourceKind
     <>
       <SettingsGroup title="Agenti" />
       <p className="sh-note">
-        Platí nezávisle od nastavenia pošty. Upozornenie ukáže len zdroj, názov a dôvod, nikdy nie
-        príkaz ani text správy. Viac vecí naraz príde ako jedno upozornenie.
+        Platí nezávisle od nastavenia pošty. Upozornenie ukáže zdroj, čo sa stalo, kód úlohy a
+        miesto (firmu, profil, projekt alebo počítač), nikdy nie názov ani text. Viac vecí naraz
+        príde ako jedno upozornenie.
       </p>
       {KINDS.map(([kind, title, description]) => (
         <SettingRow key={kind} title={title} description={description}>

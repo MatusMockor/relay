@@ -62,6 +62,17 @@ describe('notifications about agents in the window', () => {
     });
   });
 
+  it('describes what a notification shows and promises no title', async () => {
+    const { stub } = workStub();
+    renderWith(stub);
+    openSettings();
+    const note = await screen.findByText(/Platí nezávisle od nastavenia pošty/);
+
+    expect(note.textContent).toContain(
+      'Upozornenie ukáže zdroj, čo sa stalo, kód úlohy a miesto (firmu, profil, projekt alebo počítač), nikdy nie názov ani text.',
+    );
+  });
+
   it('saves what the owner wants to hear about, also by source', async () => {
     const { stub } = workStub();
     renderWith(stub);
