@@ -1,7 +1,6 @@
 import type { AgentWorkDetail } from '@relay/shared';
 import { showToast } from '../../../state/toast-store';
 import { sentFileOf, uploadOf, type WorkFile } from '../../sent-files/sent-files';
-import type { WorkState } from '../live/work-state';
 import { markDecided } from '../requests/decide';
 import type { OpenedWork } from '../work-context';
 import { wasDelivered } from '../write/delivered';
@@ -16,9 +15,7 @@ import {
 } from './work-composer-store';
 import type { WorkAttempt } from './work-drafts';
 import { uploadsOf } from './work-files';
-import { canDeliver, decisionFrom, isNoteStale, isUnlocked } from './work-target';
-
-type Shown = Pick<WorkState, 'detail' | 'problem'>;
+import { canDeliver, decisionFrom, isNoteStale, isUnlocked, type ShownWork } from './work-target';
 
 interface Delivery {
   readonly attempt: WorkAttempt;
@@ -81,7 +78,7 @@ const deliver = async (opened: OpenedWork, delivery: Delivery): Promise<void> =>
   });
 };
 
-export const submitWork = async (opened: OpenedWork, shown: Shown): Promise<void> => {
+export const submitWork = async (opened: OpenedWork, shown: ShownWork): Promise<void> => {
   const { work } = opened;
   const state = workComposerOf(work);
   const { detail } = shown;
@@ -104,7 +101,7 @@ export const submitWork = async (opened: OpenedWork, shown: Shown): Promise<void
   });
 };
 
-export const canResend = (state: WorkComposerState, shown: Shown): boolean =>
+export const canResend = (state: WorkComposerState, shown: ShownWork): boolean =>
   state.send.kind === 'uncertain' &&
   state.send.check === 'missing' &&
   missingFilesOf(state).length === 0 &&
@@ -112,7 +109,7 @@ export const canResend = (state: WorkComposerState, shown: Shown): boolean =>
   !isSentElsewhere(state, shown.detail) &&
   canDeliver(state, shown);
 
-export const resendWork = async (opened: OpenedWork, shown: Shown): Promise<void> => {
+export const resendWork = async (opened: OpenedWork, shown: ShownWork): Promise<void> => {
   const state = workComposerOf(opened.work);
   const { detail } = shown;
   if (detail === null || state.send.kind !== 'uncertain' || !canResend(state, shown)) {

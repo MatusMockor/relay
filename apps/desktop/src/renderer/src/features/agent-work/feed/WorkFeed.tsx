@@ -11,6 +11,7 @@ import { useToday } from '../../messenger/state/use-today';
 import type { WorkState } from '../live/work-state';
 import { useOpenedWork } from '../work-context';
 import { type WorkRow, workRowsOf } from './feed-rows';
+import { useFeedTravel } from './use-feed-travel';
 import { useItemToggles } from './use-item-toggles';
 import { WorkItem } from './WorkItem';
 
@@ -35,9 +36,10 @@ const lastOf = ({ entries }: AgentWorkDetail): LastFeedMessage | null => {
 export interface WorkFeedProps {
   readonly detail: AgentWorkDetail;
   readonly earlier: WorkState['earlier'];
+  readonly fresh: WorkState['fresh'];
 }
 
-export function WorkFeed({ detail, earlier }: WorkFeedProps) {
+export function WorkFeed({ detail, earlier, fresh }: WorkFeedProps) {
   const { watcher } = useOpenedWork();
   const now = useToday();
   const rows = useMemo(() => workRowsOf(detail, now), [detail, now]);
@@ -62,8 +64,15 @@ export function WorkFeed({ detail, earlier }: WorkFeedProps) {
       );
     },
   });
+  useFeedTravel({
+    rows,
+    reveal: (index) => {
+      virtualizer.scrollToIndex(index, { align: 'start' });
+    },
+    focus: focus.focus,
+  });
   const older = {
-    hasMore: detail.hasEarlier,
+    hasMore: detail.hasEarlier && fresh,
     loading: earlier === 'loading',
     failed: earlier === 'failed',
     load: watcher.loadEarlier,
