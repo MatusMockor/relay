@@ -34,7 +34,7 @@ export class PaperclipBoard {
   readonly wakes: BoardWake[] = [];
   repeatsAnchor = true;
   skipsWakes: string | null = null;
-  searchesLeft = 60;
+  readonly searchedTooOften = new Set<string>();
   private ticks = 0;
 
   now(): string {

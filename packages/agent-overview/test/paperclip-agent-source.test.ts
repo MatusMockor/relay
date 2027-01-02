@@ -119,6 +119,16 @@ describe('PaperclipAgentSource', () => {
     expect(runs).toHaveLength(3);
   });
 
+  it('keeps a waiting request whose leading card is too old to show', async () => {
+    const duty = { obligationKey: 'k', obligationLeadId: 'lead' };
+    stub.cards = [
+      card('lead', { ...duty, sourceKind: 'failed_run', activityAt: '2025-01-01T00:00:00.000Z' }),
+      card('request', duty),
+    ];
+    const { runs } = await readSource(sourceWith());
+    expect(statesByTitle(runs)).toEqual({ 'Karta request': 'needsMe' });
+  });
+
   it('keeps a failure for 14 days unless newer work or a closed task replaced it', async () => {
     stub.finished = [
       run(1, 'failed', { createdAt: OLD, finishedAt: OLD }),

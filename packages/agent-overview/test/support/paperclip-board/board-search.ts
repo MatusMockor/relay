@@ -23,10 +23,9 @@ export const searchRoutes = (board: PaperclipBoard): BoardRoute[] => {
         if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
           return fail(400, 'Invalid search query');
         }
-        if (board.searchesLeft <= 0) {
+        if (board.searchedTooOften.has(ids[0] ?? '')) {
           return fail(429, 'Search rate limit exceeded');
         }
-        board.searchesLeft -= 1;
         const isFound = (text: string | null) => (text ?? '').toLowerCase().includes(query);
         const own = board.issues.filter(({ companyId }) => companyId === ids[0]);
         const issues = own
