@@ -1,24 +1,34 @@
 import type { AgentWorkDetail } from '@relay/shared/domain';
-import { type TurnEnding, type TurnRow, turnEndingOf, IDLE, INTERRUPTED } from '../turn-ending';
+import {
+  IDLE,
+  INTERRUPTED,
+  lacksTurn,
+  type TurnEnding,
+  turnEndingOf,
+  UNVERIFIED,
+} from '../turn-ending';
 import type { LiveTurn } from './live-turn';
+import type { TranscriptWindow } from './transcript-window';
 
 export interface OutcomeFacts {
   readonly needsMe: boolean;
   readonly working: boolean;
   readonly hasError: boolean;
   readonly turn: Pick<LiveTurn, 'outcome' | 'isEmpty'>;
-  readonly rows: readonly TurnRow[];
-  readonly hasEarlier: boolean;
+  readonly window: Pick<TranscriptWindow, 'rows' | 'hasEarlier' | 'olderEnding'>;
 }
 
-const endingOf = ({ hasError, turn, rows, hasEarlier }: OutcomeFacts): TurnEnding => {
+const storedEnding = ({ rows, hasEarlier, olderEnding }: OutcomeFacts['window']): TurnEnding =>
+  lacksTurn(rows, !hasEarlier) ? (olderEnding ?? UNVERIFIED) : turnEndingOf(rows, !hasEarlier);
+
+const endingOf = ({ hasError, turn, window }: OutcomeFacts): TurnEnding => {
   if (hasError || turn.outcome === 'error') {
     return { state: 'failed', reason: null };
   }
   if (turn.outcome === 'interrupted') {
     return INTERRUPTED;
   }
-  return turn.outcome === 'complete' && !turn.isEmpty ? IDLE : turnEndingOf(rows, !hasEarlier);
+  return turn.outcome === 'complete' && !turn.isEmpty ? IDLE : storedEnding(window);
 };
 
 export const outcomeOf = (facts: OutcomeFacts): Pick<AgentWorkDetail, 'state' | 'ending'> => {

@@ -8,7 +8,7 @@ import { parseJson, parseReply } from '../../http/parse-reply';
 import { escapePath, type HermesAuthClient } from '../hermes-auth-client';
 import type { HermesSession } from '../hermes-session';
 import { hermesUrl } from '../hermes-url';
-import { isTurnRow, type TurnRow } from '../turn-ending';
+import { isTurnRow, TAIL_LIMITS, type TurnRow } from '../turn-ending';
 import { HermesRowMetadataSchema } from './hermes-work-schemas';
 
 const PAGE = {
@@ -19,7 +19,6 @@ const PAGE = {
   tool_preview_chars: '8192',
 };
 const TAIL = { ...PAGE, tool_preview_chars: '1' };
-const TAIL_LIMITS = ['10', '50', '200'];
 const PARAMS = [...Object.keys(PAGE), 'profile', 'before_cursor'];
 
 const StoredMessageSchema = z.object({
@@ -80,7 +79,11 @@ export class HermesStoredMessages implements StoredMessages, StoredTurns {
   async latest(ref: HermesWorkRef, signal: AbortSignal): Promise<StoredTail | null> {
     let before: string | null = null;
     for (const limit of TAIL_LIMITS) {
-      const params = { ...TAIL, limit, ...(before === null ? {} : { before_cursor: before }) };
+      const params = {
+        ...TAIL,
+        limit: String(limit),
+        ...(before === null ? {} : { before_cursor: before }),
+      };
       const reply = await this.ask(ref, params, signal);
       if (reply.status === 404) {
         return null;

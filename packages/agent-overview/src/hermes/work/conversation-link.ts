@@ -9,12 +9,11 @@ import {
   type HermesPlace,
   locate,
 } from './hermes-attachment';
-import { readTranscript } from './hermes-transcript';
 import { isRefusal } from './hermes-work-errors';
 import type { HermesIncoming } from './hermes-work-frames';
 import type { HermesSnapshot } from './hermes-work-schemas';
 import type { HermesWorkSocket } from './hermes-work-socket';
-import type { CommandFailures } from './command-failures';
+import type { TranscriptReader } from './transcript-reader';
 
 const DETACH_TIMEOUT_MS = 1_500;
 
@@ -40,8 +39,7 @@ export class ConversationLink {
     private position: EventPosition | null,
     private readonly isEngaged: () => boolean,
     private readonly onEffect: (effect: ConversationEffect) => void,
-    private readonly commands: CommandFailures,
-    private readonly signal: AbortSignal,
+    private readonly reader: TranscriptReader,
   ) {
     socket.listen((incoming) => {
       this.receive(incoming);
@@ -85,12 +83,15 @@ export class ConversationLink {
       await this.refresh();
     }
     this.fingerprint = print;
+    this.state.window.olderEnding =
+      (await this.reader.missingEnding()) ?? this.state.window.olderEnding;
   }
 
   async refresh(): Promise<void> {
     const mark = this.state.mark();
-    const page = await readTranscript(this.socket, this.ref);
-    this.state.accept(await this.commands.mark(this.ref, page, this.signal), mark);
+    const { page, ending } = await this.reader.latest(this.socket);
+    this.state.window.olderEnding = ending;
+    this.state.accept(page, mark);
   }
 
   async rejoin(): Promise<void> {
