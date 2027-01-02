@@ -24,7 +24,7 @@ export function SettledPresses({ mark, arrived, children }: SettledPressesProps)
       return undefined;
     }
     if (atOnce) {
-      setSettled({ mark, since: OPEN_GUARD.since });
+      setSettled({ mark, since: performance.now() });
       return undefined;
     }
     const timer = window.setTimeout(() => {

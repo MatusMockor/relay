@@ -1,6 +1,6 @@
 import { hm, messageTimeLabel } from '@relay/client';
 import { Avatar, cx } from '@relay/ui';
-import type { KeyboardEvent } from 'react';
+import { type KeyboardEvent, memo } from 'react';
 import { AuthorLine } from '../../messenger/message/AuthorLine';
 import { MeAvatar } from '../../shell/MeAvatar';
 import { Markdown } from '../markdown/Markdown';
@@ -8,6 +8,7 @@ import { Assignment } from './Assignment';
 import { DocumentCard } from './DocumentCard';
 import type { WorkContent, WorkItemRow } from './feed-rows';
 import { StepLine, WorkingLine } from './StepLine';
+import { assignmentToggleOf } from './use-item-toggles';
 import { WorkFiles } from './WorkFiles';
 
 export interface ItemToggles {
@@ -43,7 +44,7 @@ function ItemContent({
     return <DocumentCard document={content} />;
   }
   if (row.assignment) {
-    const key = `assignment:${content.id}`;
+    const key = assignmentToggleOf(content.id);
     return (
       <Assignment
         text={content.markdown}
@@ -65,7 +66,7 @@ const labelOf = ({ author, at }: WorkItemRow, now: Date): string => {
   return at === null ? name : `${name}, ${messageTimeLabel(at, now)}`;
 };
 
-export function WorkItem({ row, active, now, toggles, onActivate, onItemKey }: WorkItemProps) {
+function WorkItemRowView({ row, active, now, toggles, onActivate, onItemKey }: WorkItemProps) {
   const { key, author, at, grouped, steps, content } = row;
   const stepsKey = `steps:${key}`;
   return (
@@ -113,3 +114,5 @@ export function WorkItem({ row, active, now, toggles, onActivate, onItemKey }: W
     </article>
   );
 }
+
+export const WorkItem = memo(WorkItemRowView);
