@@ -93,6 +93,18 @@ describe('the number of reads of an opened Paperclip task', () => {
     expect((await reader.read()).decisions.open).toHaveLength(1);
   });
 
+  it('keeps a new decision also when the rest of that reading failed', async () => {
+    const issue = world.board.addIssue();
+    const reader = readerOf(issue);
+    await reader.read();
+    world.board.addDecision(issue.id);
+    time += MINUTE_MS / 2;
+    world.stub.tasks.loseNext({ method: 'GET', path: /\/comments/, isProcessed: false });
+    await expect(reader.read()).rejects.toThrow();
+    time += DEFAULT_WORK_PACE.idleMs;
+    expect((await reader.read()).decisions.open).toHaveLength(1);
+  });
+
   it('notices a loose file of the owner within a minute', async () => {
     const issue = world.board.addIssue();
     const reader = readerOf(issue);

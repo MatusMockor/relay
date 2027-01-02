@@ -27,6 +27,11 @@ interface Known {
   readonly completedAt: number;
 }
 
+interface ReadDecisions {
+  readonly decisions: TaskDecisions;
+  readonly readAt: number;
+}
+
 export interface TaskReaderOptions {
   readonly completeMs: number;
   readonly now: () => number;
@@ -43,7 +48,7 @@ const fingerprintOf = ({ issue, interactions, approvals, decisions, liveRuns }: 
 
 export class TaskReader {
   private known: Known | null = null;
-  private decisionsReadAt = Number.NEGATIVE_INFINITY;
+  private lastDecisions: ReadDecisions | null = null;
 
   constructor(
     private readonly reads: PaperclipWorkReads,
@@ -89,14 +94,14 @@ export class TaskReader {
     issueRead: Promise<PaperclipTaskIssue>,
     isFull: boolean,
   ): Promise<TaskDecisions> {
-    const { known, options } = this;
-    const now = options.now();
-    if (known !== null && !isFull && now - this.decisionsReadAt < DECISIONS_MS) {
-      return known.task.decisions;
+    const { lastDecisions, options } = this;
+    const readAt = options.now();
+    if (lastDecisions !== null && !isFull && readAt - lastDecisions.readAt < DECISIONS_MS) {
+      return lastDecisions.decisions;
     }
-    const issue = known?.task.issue ?? (await issueRead);
+    const issue = this.known?.task.issue ?? (await issueRead);
     const decisions = decisionsOf(issue, await this.reads.openDecisions(issue.companyId));
-    this.decisionsReadAt = now;
+    this.lastDecisions = { decisions, readAt };
     return decisions;
   }
 
