@@ -15,7 +15,7 @@ import { stockWaiting } from './farm-waiting';
 
 const ONE_LINE_PX = 60;
 const NOT_SENT = /^Správa sa neodoslala/;
-const REASON = /Paperclip[^.]*\./g;
+const REASON = /Paperclip [^.\n]*\./g;
 
 const stopTwo = async (context: FarmContext): Promise<void> => {
   const { agents, page } = context;
@@ -74,7 +74,7 @@ const expireToday = async (context: FarmContext): Promise<void> => {
     .getByText(/vyprší dnes o \d{1,2}:\d{2}/)
     .first()
     .waitFor();
-  await button(main(page), 'Obnoviť prihlásenie').first().waitFor();
+  await button(main(page), 'Obnoviť prihlásenie T3 Code').first().waitFor();
   await takeThemed(context, '15 sign-in expires today');
 };
 

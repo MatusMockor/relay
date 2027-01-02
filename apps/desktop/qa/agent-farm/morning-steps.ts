@@ -5,7 +5,7 @@ import { assertNoWrites } from '../agent-work/expect-writes';
 import { READY_AGENT } from '../agent-work/work-world';
 import type { AgentWorld } from '../agents/agent-world';
 import { BOARD, deskIssue, deskRun } from '../agents/paperclip/paperclip-issue';
-import { openNext, waitForStart } from '../app/places';
+import { nextList, openNext, waitForStart } from '../app/places';
 import { takeInEverySize } from '../capture/small-window-shots';
 import type { FarmContext } from './farm-context';
 import { MORNING, WAITING } from './farm-texts';
@@ -87,25 +87,23 @@ const sumUpNight = async (context: FarmContext): Promise<void> => {
   await waitForStart(page);
   await openNext(page);
   await summary(context).waitFor({ timeout: 40_000 });
-  const line = page
-    .getByRole('main')
-    .locator('*', { has: summary(context) })
-    .last();
-  const text = (await line.innerText()).replaceAll(/\s+/g, ' ');
+  const text = await summary(context).innerText();
   assert.match(text, /3 čakajú/);
   assert.match(text, /1 zlyhalo/);
   assert.match(text, /2 hotové/);
   await takeInEverySize(context, '10 since the last check');
 };
 
-const filterNight = async ({ page }: FarmContext): Promise<void> => {
-  await page
-    .getByRole('main')
-    .getByRole('button', { name: /zlyhalo/ })
-    .first()
-    .click();
+const filterNight = async (context: FarmContext): Promise<void> => {
+  const { page } = context;
+  await summary(context).click();
+  await rowIn(attention(page), WAITING.prices).waitFor({ state: 'detached' });
   await rowIn(attention(page), MORNING.failed).waitFor();
-  assert.equal(await rowsIn(attention(page)).count(), 1, 'a click filters the list');
+  const added = [...MORNING.waiting, MORNING.failed, ...MORNING.done];
+  assert.equal(await rowsIn(nextList(page)).count(), added.length, 'a click shows what was added');
+  await takeInEverySize(context, '10 only what was added');
+  await button(page.getByRole('main'), 'Zobraziť všetko').click();
+  await rowIn(attention(page), WAITING.prices).waitFor();
 };
 
 const surviveOutage = async (context: FarmContext): Promise<void> => {
@@ -129,7 +127,7 @@ export const wakeUp = async (context: FarmContext): Promise<void> => {
       .first()
       .waitFor();
   });
-  await check.attempt('10 a click shows only that part', () =>
+  await check.attempt('10 a click shows only what was added', () =>
     assertNoWrites(context, () => filterNight(context)),
   );
   await check.attempt('10 an outage shows no false zero', () =>

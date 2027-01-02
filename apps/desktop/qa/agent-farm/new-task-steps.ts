@@ -80,7 +80,7 @@ const offerLastUsed = async (context: FarmContext): Promise<void> => {
   const dialog = await openNewWork(page);
   await tile(dialog, SOURCES.paperclip).click();
   await agentPicker(dialog).click();
-  const first = page.getByRole('option').first();
+  const first = page.getByRole('listbox').getByRole('option').first();
   await first.waitFor();
   assert.ok((await first.innerText()).includes(TEAM.designer.name), 'the last used agent is first');
 };

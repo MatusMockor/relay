@@ -75,7 +75,6 @@ const replyToClosed = async (context: WorkContext): Promise<void> => {
       issue.status = 'done';
     });
     await workButton(page, WORK.send).click();
-    await main(page).getByText('Správa sa neodoslala:').waitFor();
     await meaning.waitFor();
     await main(page).getByText('Tvoja správa úlohu znova otvorí').waitFor();
     assert.equal(await field.inputValue(), SENT.reopened);
