@@ -43,6 +43,9 @@
 .aw-write[hidden] {
   display: none;
 }
+.aw-bars:has(~ .aw-write[hidden]) {
+  margin-bottom: 12px;
+}
 .aw-write > .cm-cmp {
   margin-top: 12px;
 }

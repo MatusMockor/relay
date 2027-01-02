@@ -94,7 +94,7 @@ function WorkActs({ state, reading }: WorkActsProps) {
   return (
     <>
       <WorkRequests requests={requests} blocked={blocked} />
-      {retry === null ? null : (
+      {retry === null || problem !== null ? null : (
         <div className="aw-bars">
           <RetryBar key={retry.key} sourceKey={sourceKey} retry={retry} blocked={blocked} />
         </div>
