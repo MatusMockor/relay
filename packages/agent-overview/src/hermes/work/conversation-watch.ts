@@ -8,6 +8,7 @@ import { DetailPublisher } from './detail-publisher';
 import type { EventPosition } from './hermes-attachment';
 import type { HermesConnector } from './hermes-connector';
 import { readProfiles } from './hermes-profiles';
+import type { UnrunCommands } from './unrun-commands';
 import { WakeUp } from './wake-up';
 
 export interface WatchTiming {
@@ -54,6 +55,7 @@ export class ConversationWatch {
     private readonly signal: AbortSignal,
     private readonly timing: WatchTiming,
     now: () => Date,
+    private readonly unrun: UnrunCommands,
   ) {
     this.state = new ConversationState(ref, now);
     this.listener = (event) => {
@@ -115,6 +117,8 @@ export class ConversationWatch {
       (effect) => {
         this.onEffect(effect);
       },
+      this.unrun,
+      signal,
     );
     const abandon = () => {
       void link.leave();

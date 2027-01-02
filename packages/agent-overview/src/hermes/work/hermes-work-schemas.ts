@@ -46,14 +46,16 @@ export const HermesRowSchema = z.object({
   display_metadata: MetadataSchema,
   truncated: z.boolean().nullish(),
 });
-export type HermesRow = z.infer<typeof HermesRowSchema>;
+export type HermesRow = z.infer<typeof HermesRowSchema> & { readonly has_not_run?: boolean };
 
 export const HermesTranscriptSchema = z.object({
   rows: z.array(HermesRowSchema),
   next_cursor: z.string().nullable(),
   reset: z.boolean(),
 });
-export type HermesTranscript = z.infer<typeof HermesTranscriptSchema>;
+export type HermesTranscript = z.infer<typeof HermesTranscriptSchema> & {
+  readonly rows: readonly HermesRow[];
+};
 
 export const HermesPendingSchema = z.object({
   admission_id: IdSchema,

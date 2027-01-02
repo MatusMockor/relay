@@ -7,6 +7,8 @@ import { HermesTicketSource } from '../hermes-ticket-source';
 import { DEFAULT_WATCH_TIMING, type WatchTiming } from './conversation-watch';
 import { HermesAgentWork } from './hermes-agent-work';
 import { HermesConnector } from './hermes-connector';
+import { HermesStoredMessages } from './hermes-stored-messages';
+import { UnrunCommands } from './unrun-commands';
 
 export interface HermesWorkInput {
   readonly config: HermesAgentConfig;
@@ -21,14 +23,13 @@ export type HermesWorkFactory = (input: HermesWorkInput) => AgentWorkSource<'her
 
 export const createHermesWork: HermesWorkFactory = (input) => {
   const { config, transport, session, lifetime } = input;
-  const tickets = new HermesTicketSource(
-    new HermesAuthClient(transport, config),
-    session,
-    config.baseUrl,
-  );
+  const auth = new HermesAuthClient(transport, config);
+  const tickets = new HermesTicketSource(auth, session, config.baseUrl);
+  const messages = new HermesStoredMessages(transport, auth, session, config);
   return new HermesAgentWork({
     connector: new HermesConnector(tickets, config.baseUrl, lifetime),
     timing: input.timing ?? DEFAULT_WATCH_TIMING,
     now: input.now ?? (() => new Date()),
+    unrun: new UnrunCommands(messages, lifetime),
   });
 };

@@ -32,6 +32,8 @@ export class HermesConversationStub {
   readonly submitted = new Map<string, { payload: string; receipt: StubPayload }>();
   readonly stagedFiles = new Map<string, string>();
   readonly images = new Map<string, readonly string[]>();
+  readonly results = new Map<string, string>();
+  readonly skipped = new Set<string>();
   isLive: boolean;
   isRunning = false;
   isHeld = false;
@@ -151,9 +153,20 @@ export class HermesConversationStub {
     this.emit('tool.start', { tool_id: id, name, context, args: {} });
   }
 
-  finishTool(id: string, name: string, context: string, isError = false): void {
+  finishTool(
+    id: string,
+    name: string,
+    context: string,
+    isError = false,
+    result: unknown = 'ok',
+  ): void {
+    this.storeTool(id, name, context, result);
+    this.emit('tool.complete', { tool_id: id, name, context, is_error: isError, result });
+  }
+
+  storeTool(id: string, name: string, context: string, result: unknown): void {
     this.add({ role: 'tool', tool_call_id: id, name, context });
-    this.emit('tool.complete', { tool_id: id, name, context, is_error: isError, result: 'ok' });
+    this.results.set(id, typeof result === 'string' ? result : JSON.stringify(result));
   }
 
   finishTurn(text: string, status = 'complete'): void {

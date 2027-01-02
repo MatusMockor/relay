@@ -3,6 +3,7 @@ import type { HermesRow } from './hermes-work-schemas';
 import { ownEntry } from './own-entry';
 import { readOwnMessage } from './own-message';
 import { isFailedResult } from './tool-failures';
+import { isUnrunCommand } from './unrun-command';
 import { toolItemId, type WorkItem } from './work-items';
 
 const HIDDEN_KINDS = new Set(['hidden', 'internal_notification']);
@@ -93,6 +94,9 @@ export const rowKeyOf = (row: HermesRow): string =>
     ? toolItemId(row.tool_call_id ?? `${row.name ?? ''}-${String(row.timestamp ?? 0)}`)
     : rowIdOf(row);
 
+const hasFailed = ({ name, content, has_not_run: hasNotRun }: HermesRow): boolean =>
+  hasNotRun === true || isFailedResult(content) || isUnrunCommand(name, content);
+
 export const itemOfRow = (row: HermesRow): WorkItem | null => {
   if (isHidden(row)) {
     return null;
@@ -107,7 +111,7 @@ export const itemOfRow = (row: HermesRow): WorkItem | null => {
       at: momentOf(row.timestamp),
       name: row.name ?? 'nástroj',
       context: row.context?.trim() ?? '',
-      state: isFailedResult(row.content) ? 'failed' : 'done',
+      state: hasFailed(row) ? 'failed' : 'done',
     };
   }
   const note = ownEntry(NOTES, row.display_kind);

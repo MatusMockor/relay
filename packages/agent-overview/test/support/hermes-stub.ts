@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { readBody, sendJson } from '@relay/config/test-infra';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { HermesGatewayStub } from './hermes-gateway-stub';
+import { storedResults } from './hermes-results-stub';
 import { ReplyHolds } from './reply-holds';
 
 export interface HermesStubProfile {
@@ -32,6 +33,7 @@ export class HermesStub {
   authorizationCode = 'code-1';
   isSilent = false;
   isGatewayDown = false;
+  hidesResults = false;
   lossCode: number | null = null;
   private rotations = 1;
   private readonly tickets = new Set<string>();
@@ -94,11 +96,20 @@ export class HermesStub {
       this.tickets.add(ticket);
       return { status: 200, body: { ticket, ttl_seconds: 30 } };
     }
+    if (request.method === 'GET') {
+      return request.headers.authorization === `Bearer ${this.accessToken}`
+        ? this.stored(request.url ?? '')
+        : { status: 401, body: {} };
+    }
     const body = JSON.parse(raw) as Record<string, string>;
     if (request.url === '/auth/native/token') {
       return body.code === this.authorizationCode ? this.issue() : { status: 400, body: {} };
     }
     return body.refresh_token === this.refreshToken ? this.issue() : { status: 401, body: {} };
+  }
+
+  private stored(target: string): { status: number; body: unknown } {
+    return this.hidesResults ? { status: 404, body: {} } : storedResults(this.gateway.all, target);
   }
 
   private issue() {

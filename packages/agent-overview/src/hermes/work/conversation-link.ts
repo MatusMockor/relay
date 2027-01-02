@@ -14,6 +14,7 @@ import { isRefusal } from './hermes-work-errors';
 import type { HermesIncoming } from './hermes-work-frames';
 import type { HermesSnapshot } from './hermes-work-schemas';
 import type { HermesWorkSocket } from './hermes-work-socket';
+import type { UnrunCommands } from './unrun-commands';
 
 const DETACH_TIMEOUT_MS = 1_500;
 
@@ -39,6 +40,8 @@ export class ConversationLink {
     private position: EventPosition | null,
     private readonly isEngaged: () => boolean,
     private readonly onEffect: (effect: ConversationEffect) => void,
+    private readonly unrun: UnrunCommands,
+    private readonly signal: AbortSignal,
   ) {
     socket.listen((incoming) => {
       this.receive(incoming);
@@ -86,7 +89,8 @@ export class ConversationLink {
 
   async refresh(): Promise<void> {
     const mark = this.state.mark();
-    this.state.accept(await readTranscript(this.socket, this.ref), mark);
+    const page = await readTranscript(this.socket, this.ref);
+    this.state.accept(await this.unrun.mark(this.ref, page, this.signal), mark);
   }
 
   async rejoin(): Promise<void> {

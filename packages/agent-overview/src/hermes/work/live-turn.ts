@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { HermesEvent } from './hermes-work-frames';
+import { isFailedCall } from './tool-failures';
 import { toolItemId, type ToolItem, type WorkItem } from './work-items';
 
 const TextSchema = z.string().nullish();
@@ -15,6 +16,7 @@ const ToolSchema = z.object({
   name: z.string(),
   context: TextSchema,
   is_error: z.boolean().nullish(),
+  result: z.unknown(),
 });
 const CompleteSchema = z.object({
   text: z.string().nullish().catch(null),
@@ -196,7 +198,7 @@ export class LiveTurn {
       (part) => part.kind === 'tool' && this.isCall(part.item, named, data.name, isComplete),
     );
     const id = named ?? toolItemId(`${this.turnId}-${data.name}-${String(this.tools)}`);
-    const finished = data.is_error === true ? 'failed' : 'done';
+    const finished = isFailedCall(data) ? 'failed' : 'done';
     const state = isComplete ? finished : 'running';
     if (known?.kind === 'tool') {
       known.item = isComplete ? { ...known.item, state } : known.item;
