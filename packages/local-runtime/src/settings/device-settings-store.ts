@@ -4,6 +4,7 @@ import {
   type DeviceSettings,
   type DeviceSettingsPatch,
   DeviceSettingsSchema,
+  mergeAgentNotifications,
   mergeDiscordSettings,
 } from '@relay/shared/domain';
 import { EventHub } from '../events/event-hub';
@@ -21,6 +22,7 @@ const applyPatch = (current: DeviceSettings, patch: DeviceSettingsPatch): Device
   offlineWindow: patch.offlineWindow ?? current.offlineWindow,
   hiddenSources: patch.hiddenSources ?? current.hiddenSources,
   discord: mergeDiscordSettings(current.discord, patch.discord),
+  agentNotifications: mergeAgentNotifications(current.agentNotifications, patch.agentNotifications),
 });
 
 export class DeviceSettingsStore {

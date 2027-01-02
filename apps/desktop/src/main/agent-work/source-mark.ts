@@ -28,5 +28,7 @@ export const markDetail = (identity: string, detail: SourceWorkDetail): AgentWor
   sourceKey: identity,
   replyKey: markKey(identity, detail.replyKey),
   stopKey: detail.stopKey === null ? null : markKey(identity, detail.stopKey),
+  retry:
+    detail.retry === null ? null : { ...detail.retry, key: markKey(identity, detail.retry.key) },
   requests: detail.requests.map((request) => ({ ...request, id: markKey(identity, request.id) })),
 });

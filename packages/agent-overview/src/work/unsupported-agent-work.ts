@@ -16,6 +16,8 @@ export const unsupportedAgentWork = <Kind extends AgentWorkSourceKind>(
   decide: refuse,
   stop: refuse,
   resumeAgent: refuse,
+  retry: refuse,
+  search: refuse,
   targets: refuse,
   start: refuse,
   resolveLink: refuse,

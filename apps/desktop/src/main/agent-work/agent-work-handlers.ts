@@ -22,9 +22,11 @@ export const createAgentWorkInvokeHandlers = (
   'local.agentWork.earlier': ({ ref, before }) => reads.earlier(ref, before),
   'local.agentWork.document': ({ ref, key }) => reads.document(ref, key),
   'local.agentWork.resolveLink': ({ ref, path }) => reads.resolveLink(ref, path),
-  'local.agentWork.targets': () => targets.read(),
+  'local.agentWork.targets': (input) => targets.read(input?.source),
+  'local.agentWork.search': (input) => reads.search(input),
   'local.agentWork.reply': (input) => writes.reply(input),
   'local.agentWork.decide': (input) => writes.decide(input),
+  'local.agentWork.retry': (input) => writes.retry(input),
   'local.agentWork.start': (input) => writes.start(input),
   'local.agentWork.openFile': async ({ ref, fileId }) => {
     if (opener === undefined) {

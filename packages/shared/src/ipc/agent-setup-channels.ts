@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AgentOverviewEventSchema } from '../domain/agent-overview';
+import { AgentOverviewEventSchema, AgentRunOpenRequestSchema } from '../domain/agent-overview';
 import {
   AgentConfigChangeSchema,
   AgentOverviewSetupSchema,
@@ -20,4 +20,5 @@ export const agentSetupInvokeChannels = {
 
 export const agentSetupStreamChannels = {
   'local.agents.view': streamChannel(z.undefined(), AgentOverviewEventSchema),
+  'local.agents.openRequested': streamChannel(z.undefined(), AgentRunOpenRequestSchema),
 };

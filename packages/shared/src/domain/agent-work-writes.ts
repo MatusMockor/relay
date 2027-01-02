@@ -4,7 +4,7 @@ import {
   AgentWorkRequestIdSchema,
   AgentWorkStateKeySchema,
 } from './agent-work';
-import { AgentWorkRefSchema } from './agent-work-ref';
+import { AgentWorkRefSchema, AgentWorkSourceKindSchema } from './agent-work-ref';
 
 export const MAX_AGENT_WORK_TEXT = 100_000;
 export const MAX_AGENT_WORK_FILES = 5;
@@ -84,6 +84,14 @@ export const AgentWorkResumeInputSchema = z.object({
 });
 export type AgentWorkResumeInput = z.infer<typeof AgentWorkResumeInputSchema>;
 
+export const AgentWorkRetryInputSchema = z.object({
+  ref: AgentWorkRefSchema,
+  sourceKey: AgentWorkStateKeySchema,
+  retryKey: AgentWorkStateKeySchema,
+  requestKey: z.uuid(),
+});
+export type AgentWorkRetryInput = z.infer<typeof AgentWorkRetryInputSchema>;
+
 export const NewAgentWorkSchema = z.discriminatedUnion('source', [
   z.object({
     source: z.literal('hermes'),
@@ -129,9 +137,21 @@ export type HermesWorkTarget = z.infer<typeof HermesWorkTargetSchema>;
 export const PaperclipWorkTargetSchema = z.object({
   companyId: z.uuid(),
   name: NameSchema,
-  agents: z.array(z.object({ id: z.uuid(), name: NameSchema, paused: z.boolean() })),
+  agents: z.array(
+    z.object({
+      id: z.uuid(),
+      name: NameSchema,
+      paused: z.boolean(),
+      role: NameSchema.nullable().default(null),
+    }),
+  ),
 });
 export type PaperclipWorkTarget = z.infer<typeof PaperclipWorkTargetSchema>;
+
+export const AgentWorkTargetsInputSchema = z
+  .object({ source: AgentWorkSourceKindSchema })
+  .optional();
+export type AgentWorkTargetsInput = z.infer<typeof AgentWorkTargetsInputSchema>;
 
 export const AgentWorkTargetsSchema = z.object({
   hermes: z.array(HermesWorkTargetSchema).nullable(),
