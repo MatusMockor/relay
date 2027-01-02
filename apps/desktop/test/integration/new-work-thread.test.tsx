@@ -28,6 +28,11 @@ import {
 
 const LAUNCH = 't3_thread_launch';
 const LOOKUP = 't3_thread_list';
+const REFUSED = {
+  type: 'tool-error',
+  code: 'provider_unavailable',
+  message: 'Provider unavailable',
+} as const;
 const TEXT = 'Pridaj export objednávok do CSV.';
 
 let app: LauncherFixture;
@@ -228,6 +233,23 @@ describe('new work in T3 Code', () => {
     await start(dialog);
     await within(dialog).findByText(/Vlákno beží/);
     expect(app.t3.threads).toHaveLength(1);
+  });
+
+  it('does not start again from the second half of a double click', async () => {
+    await app.harness.signIn();
+    app.t3.failNext(LAUNCH, REFUSED);
+    await app.show();
+    const dialog = await openThreadPane();
+    write(dialog, TEXT);
+    await waitFor(() => {
+      expect(button(dialog, 'Spustiť').disabled).toBe(false);
+    });
+    fireEvent.click(button(dialog, 'Spustiť'), { detail: 1 });
+    await within(dialog).findByRole('alert');
+    fireEvent.click(button(dialog, 'Spustiť'), { detail: 2 });
+
+    expect(button(dialog, 'Spustiť').disabled).toBe(false);
+    expect(app.t3.callsTo(LAUNCH)).toHaveLength(1);
   });
 
   it('keeps the first attempt uncertain when the second one is refused', async () => {

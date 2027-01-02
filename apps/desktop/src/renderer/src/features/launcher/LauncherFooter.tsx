@@ -1,4 +1,4 @@
-import { Button } from '@relay/ui';
+import { ActButton } from '../agent-work/ActButton';
 import { CancelButton } from './CancelButton';
 
 export interface LauncherFooterProps {
@@ -23,7 +23,7 @@ export function LauncherFooter({
     <div className="lch-foot">
       <CancelButton disabled={launching} onCancel={onCancel} />
       {rememberFor === null ? null : (
-        <Button
+        <ActButton
           disabled={disabled}
           title={`Zapamätá sa pre ${rememberFor}`}
           onClick={() => {
@@ -31,9 +31,9 @@ export function LauncherFooter({
           }}
         >
           {`${label} a zapamätať`}
-        </Button>
+        </ActButton>
       )}
-      <Button
+      <ActButton
         variant="primary"
         data-launch-start=""
         disabled={disabled}
@@ -42,7 +42,7 @@ export function LauncherFooter({
         }}
       >
         {launching ? 'Spúšťam…' : label}
-      </Button>
+      </ActButton>
     </div>
   );
 }

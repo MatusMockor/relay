@@ -82,9 +82,10 @@ export const click = (element: Element): void => {
   });
 };
 
-export const press = (element: Element, key: string): void => {
+export const press = (element: Element, key: string, init: KeyboardEventInit = {}): void => {
   act(() => {
-    fireEvent.keyDown(element, { key });
+    fireEvent.keyDown(element, { key, ...init });
+    fireEvent.keyUp(element, { key, ...init });
   });
 };
 

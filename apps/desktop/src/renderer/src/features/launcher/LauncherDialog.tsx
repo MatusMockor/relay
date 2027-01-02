@@ -1,5 +1,6 @@
 import { Icon, IconButton, Sheet } from '@relay/ui';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
+import { watchPresses } from '../agent-work/press/press-clock';
 import { CancelButton } from './CancelButton';
 import type { LauncherClient } from './launcher-client';
 import { LAUNCHER_TITLE } from './launcher-labels';
@@ -19,6 +20,7 @@ export interface LauncherDialogProps {
 export function LauncherDialog({ client, opening, onClose }: LauncherDialogProps) {
   const { ready, asked, signIn, requestSignIn } = useSignInGate(client);
   const shortcut = useRef<(() => void) | null>(null);
+  useEffect(watchPresses, []);
   const onKey = (event: KeyboardEvent): boolean => handleStartShortcut(event, shortcut.current);
   return (
     <Sheet label={LAUNCHER_TITLE} className="lch" onClose={onClose} onKey={onKey}>

@@ -1,4 +1,4 @@
-import { IsoDateTimeSchema, LaunchActionSchema } from '@relay/shared';
+import { AgentSourceKindSchema, IsoDateTimeSchema, LaunchActionSchema } from '@relay/shared';
 import { z } from 'zod';
 import { readStored, writeStored } from '../../emoji/stored-value';
 import { SentFileSchema } from '../../sent-files/sent-files';
@@ -39,10 +39,20 @@ export type ThreadAttempt = Readonly<z.infer<typeof ThreadAttemptSchema>>;
 
 export type Attempt = AgentAttempt | ThreadAttempt;
 
+const AskedRecipientSchema = z.object({
+  source: AgentSourceKindSchema.nullable(),
+  profile: z.string().optional(),
+  companyId: z.string().optional(),
+  agentId: z.string().optional(),
+  sourceKey: z.string().optional(),
+});
+export type AskedRecipient = Readonly<z.infer<typeof AskedRecipientSchema>>;
+
 const DraftSchema = z.object({
   text: z.string(),
   writingId: z.uuid(),
   attempt: z.union([AgentAttemptSchema, ThreadAttemptSchema]).nullable().catch(null),
+  asked: AskedRecipientSchema.nullable().catch(null),
 });
 export type NewWorkDraft = Readonly<z.infer<typeof DraftSchema>>;
 
@@ -50,11 +60,12 @@ export const emptyDraft = (): NewWorkDraft => ({
   text: '',
   writingId: crypto.randomUUID(),
   attempt: null,
+  asked: null,
 });
 
 export const readDraft = (): NewWorkDraft =>
   readStored<NewWorkDraft>(DRAFT_KEY, DraftSchema, emptyDraft());
 
-export const writeDraft = ({ text, writingId, attempt }: NewWorkDraft): void => {
-  writeStored(DRAFT_KEY, { text, writingId, attempt });
+export const writeDraft = ({ text, writingId, attempt, asked }: NewWorkDraft): void => {
+  writeStored(DRAFT_KEY, { text, writingId, attempt, asked });
 };

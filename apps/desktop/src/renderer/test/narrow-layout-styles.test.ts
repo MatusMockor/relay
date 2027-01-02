@@ -30,4 +30,11 @@ describe('styles of narrow and low windows', () => {
   ])('leaves room for a notice under the dialog in %s', (name, selector) => {
     expect(ruleOf(name, selector)).toContain('var(--sheet-room)');
   });
+
+  it('shortens the title of found work and never its code', () => {
+    expect(ruleOf('search-sources', '.spal-run .spal-code')).toContain('flex: none');
+    expect(ruleOf('search-sources', '.spal-run .s, .spal-run .n')).toContain(
+      'text-overflow: ellipsis',
+    );
+  });
 });
