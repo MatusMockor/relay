@@ -104,6 +104,9 @@ const workingRow = (detail: AgentWorkDetail, last: Draft | undefined): Draft[] =
     ? [{ key: WORKING_KEY, author: agentOf(detail), at: null, steps: [], content: null }]
     : [];
 
+export const isInFeed = (detail: AgentWorkDetail, entryId: string): boolean =>
+  shownEntries(detail).some(({ id }) => id === entryId);
+
 const shownEntries = (detail: AgentWorkDetail): readonly AgentWorkEntry[] =>
   detail.hasEarlier ? partsOf(detail).history : detail.entries;
 
