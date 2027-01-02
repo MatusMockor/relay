@@ -53,11 +53,14 @@ export interface StartedLaunch {
   followUps?: LaunchFollowUp[];
 }
 
+export type LaunchRepeatRisk = 'none' | 'new-sign-in' | 'linked-machine';
+
 export interface FailedLaunch {
   status: 'failed';
   reason: LaunchFailureReason;
   detail: string;
   mayHaveStarted?: boolean;
+  repeatRisk?: LaunchRepeatRisk;
 }
 
 export type LaunchOutcome = StartedLaunch | FailedLaunch;
@@ -67,8 +70,15 @@ export interface EarlierLaunches {
   unsettled: FailedLaunch | null;
 }
 
+export type LaunchContinuation = LaunchSource &
+  Pick<LaunchRequest, 'messages' | 'note'> & { acceptedRisk: LaunchRepeatRisk };
+
 export interface AgentLauncher {
   launch(request: LaunchRequest): Promise<LaunchOutcome>;
+}
+
+export interface LaunchContinuer {
+  continueLaunch(launch: LaunchContinuation): Promise<LaunchOutcome>;
 }
 
 export interface LaunchReconciler {

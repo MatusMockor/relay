@@ -23,7 +23,11 @@ import { AgentSetupService } from '../agent-overview/agent-setup-service';
 import { AgentSignInFlights } from '../agent-overview/agent-sign-in-flights';
 import { HermesSignIn } from '../agent-overview/hermes-sign-in';
 import { createAgentCredentialStores } from '../agent-overview/secret-store-agent-credentials';
+import { onSignInRefused } from '../agent-overview/sign-in-refusals';
+import type { AgentWorkHandlerDeps } from '../agent-work/agent-work-handlers';
+import type { AgentWorkFactories } from '../agent-work/agent-work-sources';
 import { JsonFile } from '../storage/json-file';
+import { createAgentWork } from './agent-work';
 
 export interface AgentOverviewInput {
   readonly configFile: string;
@@ -33,10 +37,12 @@ export interface AgentOverviewInput {
   readonly timers: Timers;
   readonly clock: Clock;
   readonly logger: Logger;
+  readonly workFactories?: AgentWorkFactories;
 }
 
 export interface AgentOverviewModule {
   readonly handlers: AgentOverviewHandlerDeps;
+  readonly work: AgentWorkHandlerDeps;
   start(): Promise<void>;
   close(): Promise<void>;
 }
@@ -69,12 +75,36 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
       },
     }),
     timers: input.timers,
+    now,
     logger,
+  });
+  const work = createAgentWork({
+    config,
+    gate,
+    deviceSettings: input.deviceSettings,
+    transport,
+    hermesSession,
+    refreshOverview: (source) => {
+      void overview.refreshSource(source);
+    },
+    signInRefused: (source) => {
+      overview.refuseSignIn(source);
+    },
+    timers: input.timers,
+    now,
+    logger: input.logger,
+    ...(input.workFactories === undefined ? {} : { factories: input.workFactories }),
   });
   const setup = new AgentSetupService({
     config,
     credentials,
-    overview,
+    overview: {
+      latest: () => overview.latest(),
+      reload: (source) => {
+        work.renew(source);
+        return overview.reload(source);
+      },
+    },
     gate,
     t3SignIn: new T3SignIn(transport, now),
     hermesSignIn: new HermesSignIn(transport, input.opener),
@@ -82,13 +112,21 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
     flights,
     clock: input.clock,
   });
+  let stopListening = (): void => undefined;
   return {
     handlers: { gate, overview, setup },
+    work: work.handlers,
     start: () => {
       gate.start();
+      work.start();
+      stopListening = onSignInRefused(overview.changes, (source) => {
+        work.recheckSignIn(source);
+      });
       return overview.start();
     },
     close: async () => {
+      stopListening();
+      work.close();
       gate.stop();
       await flights.shutdown();
       await overview.stop();

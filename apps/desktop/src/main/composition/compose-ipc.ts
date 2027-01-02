@@ -26,6 +26,12 @@ import {
   createAgentOverviewStreamHandlers,
 } from '../agent-overview/agent-overview-handlers';
 import {
+  type AgentWorkHandlerDeps,
+  createAgentWorkInvokeHandlers,
+  createAgentWorkStreamHandlers,
+} from '../agent-work/agent-work-handlers';
+import { ReceivedFileOpener } from '../agent-work/received-file-opener';
+import {
   type AiHandlerDeps,
   createAiInvokeHandlers,
   createAiStreamHandlers,
@@ -96,6 +102,7 @@ export interface MainProcessContext {
   readonly calendarOAuth?: GoogleCalendarOAuthCoordinator;
   readonly ai?: AiHandlerDeps;
   readonly agentOverview?: AgentOverviewHandlerDeps;
+  readonly agentWork?: AgentWorkHandlerDeps;
   readonly local?: LocalIpcDeps;
   readonly chat?: ChatHandlerDeps;
   readonly attachmentPicker?: AttachmentPicker;
@@ -132,6 +139,12 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.calendarOAuth, createGoogleCalendarOAuthHandlers),
       optional(context.ai, createAiInvokeHandlers),
       optional(context.agentOverview, createAgentOverviewInvokeHandlers),
+      optional(context.agentWork, (work) =>
+        createAgentWorkInvokeHandlers(
+          work,
+          context.attachmentLauncher && new ReceivedFileOpener(context.attachmentLauncher),
+        ),
+      ),
       optional(context.local, createLocalInvokeHandlers),
       optional(context.chat, createChatHandlers),
       optional(context.attachmentPicker, createAttachmentPickerHandlers),
@@ -158,6 +171,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
     mergeStreamHandlers(
       optional(context.ai, createAiStreamHandlers),
       optional(context.agentOverview, createAgentOverviewStreamHandlers),
+      optional(context.agentWork, createAgentWorkStreamHandlers),
       optional(context.discordLaunch, createDiscordLaunchStreamHandlers),
       optional(context.discordLaunch, createDiscordCheckStreamHandlers),
       optional(context.local, (local) => createLocalStreamHandlers(local.hub)),

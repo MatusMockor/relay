@@ -4,6 +4,9 @@ import { IpcInvokeEnvelopeSchema } from '@relay/shared/ipc';
 const DELIVERING_CHANNELS: ReadonlySet<string> = new Set([
   'local.send',
   'local.chat.messages.send',
+  'local.agentWork.reply',
+  'local.agentWork.decide',
+  'local.agentWork.start',
 ]);
 
 export const deliversOn = (channel: string): boolean => DELIVERING_CHANNELS.has(channel);

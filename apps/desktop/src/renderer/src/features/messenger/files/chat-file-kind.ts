@@ -21,7 +21,7 @@ export const hasPreview = (file: ChatFile): boolean =>
   isPreviewType(file.mimeType) &&
   file.sizeBytes <= MAX_PREVIEW_BYTES;
 
-export const fileBadge = (file: ChatFile): string => {
+export const fileBadge = (file: Pick<ChatFile, 'name'>): string => {
   const extension = /\.([a-z0-9]{1,8})$/i.exec(file.name)?.[1] ?? '';
   if (extension === '' || extension.length > MAX_BADGE_LENGTH) {
     return 'SÚBOR';

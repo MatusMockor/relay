@@ -10,6 +10,7 @@ export interface LaunchRecord {
   outcome: LaunchOutcome;
   isFollowUpPending: boolean;
   createdAt: string;
+  signInKey?: string;
 }
 
 export interface LaunchRecordRepository {

@@ -1,7 +1,8 @@
 import { capitalize } from '@relay/client';
 import type { AgentRun } from '@relay/shared';
-import { Button, Icon, Status } from '@relay/ui';
+import { Button, Status } from '@relay/ui';
 import { AgentSourceLogo } from './AgentSourceLogo';
+import { OpenRunLabel } from './OpenRunLabel';
 import { dayAndTime } from './run-time';
 import { PROJECT_LABEL, RUN_STATE, SOURCE_NAME } from './source-meta';
 import { NO_LINK_TEXT } from './use-open-run';
@@ -46,7 +47,7 @@ export function AgentRunSummary({ run, now, onOpen }: AgentRunSummaryProps) {
           </div>
         ))}
       </dl>
-      {run.url === null ? (
+      {run.work === null && run.url === null ? (
         <p className="ag-sum-d">{`${NO_LINK_TEXT} Nájdeš ju priamo v aplikácii ${name}.`}</p>
       ) : (
         <Button
@@ -56,8 +57,7 @@ export function AgentRunSummary({ run, now, onOpen }: AgentRunSummaryProps) {
             onOpen(run);
           }}
         >
-          <Icon name="external" size={14} />
-          {`Otvoriť v ${name}`}
+          <OpenRunLabel run={run} />
         </Button>
       )}
     </section>

@@ -39,5 +39,8 @@ export const isSourceFolderGone = (folder: Folder, known: KnownSources): boolean
       ? !isAgentOverviewEnabled(known)
       : !isSourceVisible(known, folder.source);
   }
+  if (folder.kind === 'agentRun') {
+    return !isSourceVisible(known, folder.ref.source);
+  }
   return isMailFolder(folder) && !isSourceVisible(known, 'mail');
 };

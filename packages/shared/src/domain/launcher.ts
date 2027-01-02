@@ -17,6 +17,7 @@ import { IsoDateTimeSchema } from './primitives';
 
 export const MAX_LAUNCHER_MESSAGES = 1000;
 export const MAX_WANTED_MODELS = 20;
+export const MAX_OWN_INSTRUCTION_LENGTH = 50_000;
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -78,6 +79,9 @@ export const LauncherFailureSchema = z.object({
 });
 export type LauncherFailure = z.infer<typeof LauncherFailureSchema>;
 
+export const LauncherRepeatRiskSchema = z.enum(['none', 'new-sign-in', 'linked-machine']);
+export type LauncherRepeatRisk = z.infer<typeof LauncherRepeatRiskSchema>;
+
 const LauncherThreadUrlSchema = z.url({ protocol: /^https$/ });
 
 export const LauncherOutcomeSchema = z.discriminatedUnion('status', [
@@ -88,7 +92,10 @@ export const LauncherOutcomeSchema = z.discriminatedUnion('status', [
     url: LauncherThreadUrlSchema,
     isEarlier: z.boolean().optional(),
   }),
-  LauncherFailureSchema.extend({ status: z.literal('failed') }),
+  LauncherFailureSchema.extend({
+    status: z.literal('failed'),
+    mayHaveStarted: z.boolean().optional(),
+  }),
 ]);
 export type LauncherOutcome = z.infer<typeof LauncherOutcomeSchema>;
 
@@ -104,7 +111,19 @@ export const LauncherMailMessageSchema = z.object({
 });
 export type LauncherMailMessage = z.infer<typeof LauncherMailMessageSchema>;
 
+export const LauncherOwnSourceSchema = z.object({
+  kind: z.literal('own'),
+  id: z.uuid(),
+  text: z
+    .string()
+    .max(MAX_OWN_INSTRUCTION_LENGTH)
+    .refine((text) => text.trim() !== '', 'Napíš zadanie.'),
+  writtenAt: IsoDateTimeSchema,
+});
+export type LauncherOwnSource = z.infer<typeof LauncherOwnSourceSchema>;
+
 export const LauncherSourceSchema = z.discriminatedUnion('kind', [
+  LauncherOwnSourceSchema,
   z.object({
     kind: z.literal('slack'),
     connection: ChatConnectionSchema.pick({ id: true, workspaceName: true }),
@@ -195,6 +214,12 @@ export const LauncherLaunchInputSchema = z.object({
 });
 export type LauncherLaunchInput = z.infer<typeof LauncherLaunchInputSchema>;
 
+export const LauncherContinueInputSchema = z.object({
+  draftId: LauncherDraftIdSchema,
+  acceptedRisk: LauncherRepeatRiskSchema,
+});
+export type LauncherContinueInput = z.infer<typeof LauncherContinueInputSchema>;
+
 export const LauncherLaunchResultSchema = z.object({
   outcome: LauncherOutcomeSchema,
   choiceSaved: z.boolean(),
@@ -203,7 +228,9 @@ export type LauncherLaunchResult = z.infer<typeof LauncherLaunchResultSchema>;
 
 export const LauncherEarlierSchema = z.object({
   started: z.object({ url: LauncherThreadUrlSchema, choiceSaved: z.boolean() }).nullable(),
-  unsettled: LauncherFailureSchema.nullable(),
+  unsettled: LauncherFailureSchema.extend({
+    repeatRisk: LauncherRepeatRiskSchema.optional(),
+  }).nullable(),
 });
 export type LauncherEarlier = z.infer<typeof LauncherEarlierSchema>;
 

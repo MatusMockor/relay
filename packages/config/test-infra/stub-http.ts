@@ -17,15 +17,23 @@ export interface StubServer {
   readonly close: () => Promise<void>;
 }
 
-export type StubHandler = (request: IncomingMessage, raw: string, response: ServerResponse) => void;
+export type StubHandler = (
+  request: IncomingMessage,
+  raw: string,
+  response: ServerResponse,
+  bytes: Buffer,
+) => void;
 
-export const readBody = async (request: IncomingMessage): Promise<string> => {
+const readBytes = async (request: IncomingMessage): Promise<Buffer> => {
   const chunks: Buffer[] = [];
   for await (const chunk of request) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
 };
+
+export const readBody = async (request: IncomingMessage): Promise<string> =>
+  (await readBytes(request)).toString('utf8');
 
 export const sendJson = (
   response: ServerResponse,
@@ -47,9 +55,9 @@ export const parseJsonOrNull = (raw: string): unknown => {
 
 export const startStubServer = async (handle: StubHandler): Promise<StubServer> => {
   const server = createServer((request, response) => {
-    void readBody(request).then(
-      (raw) => {
-        handle(request, raw, response);
+    void readBytes(request).then(
+      (bytes) => {
+        handle(request, bytes.toString('utf8'), response, bytes);
       },
       () => {
         response.destroy();

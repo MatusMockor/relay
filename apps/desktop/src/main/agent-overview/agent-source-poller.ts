@@ -7,9 +7,12 @@ export interface AgentSourcePollerDeps {
   readonly source: AgentSource;
   readonly collector: AgentSourceCollector;
   readonly timers: Timers;
+  readonly now: () => Date;
   readonly intervalMs: () => number;
   readonly publish: (snapshot: AgentSourceSnapshot) => void;
 }
+
+const SIGN_IN_MESSAGE = 'Treba sa znova prihlásiť.';
 
 export class AgentSourcePoller {
   private readonly lifetime = new AbortController();
@@ -35,6 +38,25 @@ export class AgentSourcePoller {
     return this.running;
   }
 
+  async refreshAgain(): Promise<AgentSourceSnapshot> {
+    await this.running;
+    return this.refresh();
+  }
+
+  refuseSignIn(): void {
+    if (this.lifetime.signal.aborted || this.latest?.status === 'signInRequired') {
+      return;
+    }
+    this.accept({
+      source: this.kind,
+      status: 'signInRequired',
+      detail: SIGN_IN_MESSAGE,
+      runs: [],
+      checkedAt: this.deps.now().toISOString(),
+    });
+    void this.refreshAgain();
+  }
+
   reschedule(): void {
     if (this.running === null) {
       this.schedule();
@@ -49,10 +71,14 @@ export class AgentSourcePoller {
   private async collect(): Promise<AgentSourceSnapshot> {
     this.timer?.cancel();
     const reading = await this.deps.collector.collect(this.deps.source, this.lifetime.signal);
-    const snapshot = withLastKnownRuns(this.latest, reading);
     if (this.lifetime.signal.aborted) {
-      return snapshot;
+      return reading;
     }
+    return this.accept(reading);
+  }
+
+  private accept(reading: AgentSourceSnapshot): AgentSourceSnapshot {
+    const snapshot = withLastKnownRuns(this.latest, reading);
     this.latest = snapshot;
     this.deps.publish(snapshot);
     return snapshot;

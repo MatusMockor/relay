@@ -3,6 +3,8 @@ import { isWithinWindow } from '../core/shown-window';
 import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import { reasonOf } from './paperclip-reasons';
+import { issueIdOfCard, paperclipWorkOf } from './paperclip-work-ref';
+import { LIVE_STATUSES } from './paperclip-schemas';
 import type {
   PaperclipCard,
   PaperclipCompany,
@@ -28,7 +30,6 @@ export interface PaperclipRunContext {
 type Outcome = Pick<AgentRun, 'state' | 'detail'>;
 
 const WAITING_PHASES = new Set(['waiting_for_answer', 'waiting_for_access']);
-const LIVE_STATUSES = new Set(['queued', 'running']);
 const CLOSED_ISSUES = new Set(['done', 'cancelled']);
 const FAILURE_CARDS = new Set(['failed_run', 'agent_error_alert', 'recovery_action']);
 
@@ -40,6 +41,9 @@ const FINISHED: Readonly<Record<string, { state: AgentRunState; note: string | n
   timed_out: { state: 'failed', note: 'Vypršal čas' },
   scheduled_retry: { state: 'working', note: 'Čaká na ďalší pokus' },
 };
+
+export const finishedStateOf = (status: string): AgentRunState | null =>
+  FINISHED[status]?.state ?? null;
 
 const describe = (...parts: readonly (string | null | undefined)[]): string | null => {
   const present = parts.filter((part) => part !== null && part !== undefined && part !== '');
@@ -122,7 +126,10 @@ export const toPaperclipRuns = (
   ): AgentRun => ({
     source: 'paperclip',
     id: `${company.id}/run/${run.id}`,
-    title: titleOf(issueTitles.get(run.issueId ?? ''), 'Beh bez úlohy'),
+    title: titleOf(
+      issueTitles.get(run.issueId ?? ''),
+      run.issueId ? 'Úloha bez názvu' : 'Beh bez úlohy',
+    ),
     ...outcome,
     project: company.name,
     machine: null,
@@ -131,6 +138,7 @@ export const toPaperclipRuns = (
       context.webUrl,
     ),
     updatedAt: toIso(updatedAt),
+    work: paperclipWorkOf(company.id, run.issueId),
   });
 
   const reported = cards.map(
@@ -144,6 +152,7 @@ export const toPaperclipRuns = (
       machine: null,
       url: webLink(card.subject.href, context.webUrl),
       updatedAt: toIso(card.activityAt),
+      work: paperclipWorkOf(company.id, issueIdOfCard(card)),
     }),
   );
 

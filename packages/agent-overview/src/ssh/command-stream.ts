@@ -32,6 +32,14 @@ export class CommandStream extends Duplex {
     this.child.stdin?.on('error', () => undefined);
   }
 
+  ref(): this {
+    return this;
+  }
+
+  setTimeout(): this {
+    return this;
+  }
+
   override _read(): void {
     return;
   }

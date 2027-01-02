@@ -32,6 +32,7 @@ export const LaunchRecordsSchema = z.object({
       outcome: LauncherOutcomeSchema,
       isFollowUpPending: z.boolean().default(false),
       createdAt: IsoDateTimeSchema,
+      signInKey: z.string().optional(),
     }),
   ),
 });

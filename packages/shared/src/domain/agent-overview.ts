@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AgentWorkRefSchema } from './agent-work-ref';
 import { IsoDateTimeSchema } from './primitives';
 
 export const AgentSourceKindSchema = z.enum(['t3', 'hermes', 'paperclip']);
@@ -21,6 +22,7 @@ export const AgentRunSchema = z.object({
   updatedAt: IsoDateTimeSchema,
   detail: z.string().nullable(),
   outdatedSince: IsoDateTimeSchema.optional(),
+  work: AgentWorkRefSchema.nullable().default(null),
 });
 export type AgentRun = z.infer<typeof AgentRunSchema>;
 

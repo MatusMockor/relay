@@ -61,12 +61,12 @@ export const setUpHermes = async (panel: Locator, { hermes }: AgentWorld): Promi
 };
 
 export const signInHermes = async (panel: Locator, guard: GuardClient): Promise<void> => {
+  const signIns = async (): Promise<string[]> =>
+    (await guard.opened()).filter((url) => url.includes(SIGN_IN_PATH));
+  const before = (await signIns()).length;
   await panel.getByRole('button', { name: 'Prihlásiť Hermes' }).click();
-  const opened = await eventually(
-    () => guard.opened(),
-    (urls) => urls.some((url) => url.includes(SIGN_IN_PATH)),
-  );
-  const authorize = new URL(opened.find((url) => url.includes(SIGN_IN_PATH)) ?? '');
+  const opened = await eventually(signIns, (urls) => urls.length > before);
+  const authorize = new URL(opened.at(-1) ?? '');
   const callback = new URL(authorize.searchParams.get('redirect_uri') ?? '');
   callback.searchParams.set('code', 'code-1');
   callback.searchParams.set('state', authorize.searchParams.get('state') ?? '');
@@ -77,6 +77,13 @@ export const signInHermes = async (panel: Locator, guard: GuardClient): Promise<
 export const setUpPaperclip = async (panel: Locator, { paperclip }: AgentWorld): Promise<void> => {
   await fillForm(panel, 'Nastaviť Paperclip', { 'Adresa Paperclipu': paperclip.url }, 'Uložiť');
   await panel.getByRole('button', { name: 'Upraviť Paperclip' }).waitFor();
+};
+
+export const movePaperclip = async (panel: Locator, url: string): Promise<void> => {
+  const edit = panel.getByRole('button', { name: 'Upraviť Paperclip' });
+  await edit.click();
+  await fillForm(panel, 'Nastaviť Paperclip', { 'Adresa Paperclipu': url }, 'Uložiť');
+  await edit.waitFor();
 };
 
 export const signInLauncher = async (panel: Locator, { launcher }: AgentWorld): Promise<void> => {

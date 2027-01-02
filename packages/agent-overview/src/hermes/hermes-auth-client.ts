@@ -21,7 +21,7 @@ export interface HermesGrant {
   readonly codeVerifier: string;
 }
 
-const escapePath = (path: string): string => path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escapePath = (path: string): string => path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export class HermesAuthClient {
   private readonly transport: HttpTransport;

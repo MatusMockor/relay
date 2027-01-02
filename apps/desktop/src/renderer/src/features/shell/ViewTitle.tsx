@@ -3,6 +3,7 @@ import type { ChatConnectionId } from '@relay/shared';
 import { useDiscordShortcut } from '../../data/hooks/use-discord-shortcuts';
 import { useAppContext } from '../../data/hooks/services-context';
 import { useUiStore } from '../../state/ui-store';
+import { AgentWorkTitle } from '../agent-work/AgentWorkTitle';
 import { useNow } from '../calendar/use-now';
 import { WorkspaceTitle } from '../messenger/header/WorkspaceTitle';
 import { NEXT_LABEL, SOURCES_LABEL } from '../sources/use-source-title';
@@ -65,6 +66,15 @@ export function ViewTitle() {
   }
   if (folder.kind === 'agents') {
     return <TitleText label={AGENTS_TITLE} />;
+  }
+  if (folder.kind === 'agentRun') {
+    return (
+      <div className="a-title">
+        <h2>
+          <AgentWorkTitle work={folder.ref} />
+        </h2>
+      </div>
+    );
   }
   if (folder.kind === 'sources') {
     return <TitleText label={SOURCES_LABEL} />;

@@ -126,6 +126,9 @@ export const useMailKeys = (splits: readonly SplitEntry[]): RunOfKey => {
     if (place === 'other') {
       return null;
     }
+    if (place === 'agentWork') {
+      return runOfKey({ r: focusComposer }, event.key);
+    }
     if (event.key === 'Tab') {
       return cyclesSplits(state)
         ? () => {

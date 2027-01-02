@@ -12,6 +12,8 @@ import {
   type T3Credentials,
 } from '../src';
 import { type HermesReadMethod, HermesSocket } from '../src/hermes/hermes-socket';
+import type { HermesWorkMethod } from '../src/hermes/work/hermes-work-methods';
+import { HermesWorkSocket } from '../src/hermes/work/hermes-work-socket';
 import { AllowlistTransport } from '../src/http/allowlist-transport';
 import { sshForwardArguments } from '../src/ssh/ssh-command';
 import { T3McpClient, type T3ReadTool } from '../src/t3/t3-mcp-client';
@@ -21,6 +23,16 @@ import { MemoryCredentials } from './support/memory-credentials';
 import { COMPANY_ID, PaperclipStub } from './support/paperclip-stub';
 
 const { signal } = new AbortController();
+
+const hermesDoor = async () => {
+  const hermes = await new HermesStub().start();
+  const auth = new HermesAuthClient(new NodeHttpTransport(), {
+    baseUrl: hermes.url,
+    signInProvider: 'sample',
+  });
+  const ticket = (await auth.ticket('access-1', signal)) ?? '';
+  return { hermes, ticket, url: new URL('/api/ws', hermes.url.replace('http:', 'ws:')) };
+};
 
 describe('read-only client layer', () => {
   let stub: PaperclipStub;
@@ -80,14 +92,8 @@ describe('read-only client layer', () => {
   });
 
   it('refuses Hermes methods that change something', async () => {
-    const hermes = await new HermesStub().start();
-    const auth = new HermesAuthClient(new NodeHttpTransport(), {
-      baseUrl: hermes.url,
-      signInProvider: 'sample',
-    });
-    const ticket = await auth.ticket('access-1', signal);
-    const url = new URL('/api/ws', hermes.url.replace('http:', 'ws:'));
-    const socket = await HermesSocket.open(url, ticket ?? '', signal);
+    const { hermes, url, ticket } = await hermesDoor();
+    const socket = await HermesSocket.open(url, ticket, signal);
     const forbidden: string = 'prompt.submit';
     const call = socket.call(forbidden as HermesReadMethod, {}, z.unknown());
     await expect(call).rejects.toMatchObject({ name: 'ForbiddenCallError' });
@@ -95,6 +101,19 @@ describe('read-only client layer', () => {
     socket.close();
     await hermes.stop();
   });
+
+  it.each(['session.delete', 'session.close', 'session.mutate', 'config.set', 'vault.code'])(
+    'refuses the Hermes method %s also in an open conversation',
+    async (method) => {
+      const { hermes, url, ticket } = await hermesDoor();
+      const socket = await HermesWorkSocket.open(url, ticket, signal, signal);
+      const call = socket.call(method as HermesWorkMethod, {}, z.unknown());
+      await expect(call).rejects.toMatchObject({ name: 'ForbiddenCallError' });
+      expect(hermes.calls).toEqual([]);
+      socket.close();
+      await hermes.stop();
+    },
+  );
 });
 
 describe('sshForwardArguments', () => {

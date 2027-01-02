@@ -1,7 +1,8 @@
 import type { z } from 'zod';
 import { AgentSourceError } from '../core/agent-source-error';
+import { encodeSegment } from '../core/url-segment';
 import { AllowlistTransport } from '../http/allowlist-transport';
-import type { HttpTransport } from '../http/http-transport';
+import type { HttpReply, HttpTransport } from '../http/http-transport';
 import { parseJson, parseReply } from '../http/parse-reply';
 import {
   PaperclipAgentsSchema,
@@ -10,6 +11,7 @@ import {
   PaperclipCompaniesSchema,
   type PaperclipCompany,
   type PaperclipFinishedRun,
+  PaperclipFinishedRunSchema,
   PaperclipFinishedRunsSchema,
   PaperclipIssuesSchema,
   type PaperclipIssue,
@@ -18,23 +20,10 @@ import {
 
 const COMPANY = '^/api/companies/[0-9a-fA-F-]{36}';
 const LIVE_LIMIT = 50;
-const FINISHED_LIMIT = 100;
-const MAX_FINISHED_PAGES = 5;
 const CARD_LIMIT = 100;
 const MAX_CARD_PAGES = 5;
-const MAX_ISSUE_IDS = 100;
 
 type Params = Readonly<Record<string, string>>;
-
-export interface PaperclipHistoryRange {
-  readonly since: Date;
-  readonly isFull: boolean;
-}
-
-export interface PaperclipHistory {
-  readonly runs: readonly PaperclipFinishedRun[];
-  readonly isComplete: boolean;
-}
 
 export class PaperclipClient {
   private readonly transport: HttpTransport;
@@ -51,14 +40,19 @@ export class PaperclipClient {
       {
         method: 'GET',
         path: new RegExp(`${COMPANY}/heartbeat-runs$`),
-        params: ['limit', 'offset', 'summary'],
+        params: ['limit', 'summary'],
       },
+      { method: 'GET', path: /^\/api\/heartbeat-runs\/[\w-]+$/ },
       {
         method: 'GET',
         path: new RegExp(`${COMPANY}/attention$`),
         params: ['view', 'limit', 'cursor'],
       },
-      { method: 'GET', path: new RegExp(`${COMPANY}/issues$`), params: ['view', 'ids'] },
+      {
+        method: 'GET',
+        path: new RegExp(`${COMPANY}/issues$`),
+        params: ['view', 'limit', 'offset', 'sortField', 'sortDir', 'includePluginOperations'],
+      },
     ]);
   }
 
@@ -79,30 +73,18 @@ export class PaperclipClient {
     );
   }
 
-  async finishedRuns(
-    companyId: string,
-    { since, isFull }: PaperclipHistoryRange,
-  ): Promise<PaperclipHistory> {
-    const runs: PaperclipFinishedRun[] = [];
-    let isPastWindow = false;
-    for (let page = 0; page < MAX_FINISHED_PAGES; page += 1) {
-      const next = await this.company(
-        companyId,
-        'heartbeat-runs',
-        { limit: String(FINISHED_LIMIT), offset: String(runs.length), summary: 'true' },
-        PaperclipFinishedRunsSchema,
-      );
-      runs.push(...next);
-      const oldest = next.at(-1);
-      if (oldest === undefined || next.length < FINISHED_LIMIT) {
-        return { runs, isComplete: true };
-      }
-      isPastWindow = Date.parse(oldest.createdAt) < since.getTime();
-      if (isPastWindow && !isFull) {
-        return { runs, isComplete: true };
-      }
-    }
-    return { runs, isComplete: isPastWindow };
+  newestRuns(companyId: string, limit: number): Promise<PaperclipFinishedRun[]> {
+    return this.company(
+      companyId,
+      'heartbeat-runs',
+      { limit: String(limit), summary: 'true' },
+      PaperclipFinishedRunsSchema,
+    );
+  }
+
+  async run(runId: string): Promise<PaperclipFinishedRun | null> {
+    const reply = await this.send(`/api/heartbeat-runs/${encodeSegment(runId)}`, {});
+    return reply.status === 404 ? null : this.parse(reply, PaperclipFinishedRunSchema);
   }
 
   async waitingCards(companyId: string): Promise<PaperclipCard[]> {
@@ -124,21 +106,20 @@ export class PaperclipClient {
     return cards;
   }
 
-  async issues(companyId: string, ids: readonly string[]): Promise<PaperclipIssue[]> {
-    const pages = Array.from({ length: Math.ceil(ids.length / MAX_ISSUE_IDS) }, (_, page) =>
-      ids.slice(page * MAX_ISSUE_IDS, (page + 1) * MAX_ISSUE_IDS),
+  newestIssues(companyId: string, limit: number, offset = 0): Promise<PaperclipIssue[]> {
+    return this.company(
+      companyId,
+      'issues',
+      {
+        view: 'compact',
+        limit: String(limit),
+        offset: String(offset),
+        sortField: 'updated',
+        sortDir: 'desc',
+        includePluginOperations: 'true',
+      },
+      PaperclipIssuesSchema,
     );
-    const issues = await Promise.all(
-      pages.map((page) =>
-        this.company(
-          companyId,
-          'issues',
-          { view: 'index', ids: page.join(',') },
-          PaperclipIssuesSchema,
-        ),
-      ),
-    );
-    return issues.flat();
   }
 
   private company<Schema extends z.ZodType>(
@@ -155,9 +136,16 @@ export class PaperclipClient {
     params: Params,
     schema: Schema,
   ): Promise<z.output<Schema>> {
+    return this.parse(await this.send(path, params), schema);
+  }
+
+  private send(path: string, params: Params): Promise<HttpReply> {
     const url = new URL(path, this.origin);
     url.search = new URLSearchParams(params).toString();
-    const reply = await this.transport.send({ method: 'GET', url, signal: this.signal });
+    return this.transport.send({ method: 'GET', url, signal: this.signal });
+  }
+
+  private parse<Schema extends z.ZodType>(reply: HttpReply, schema: Schema): z.output<Schema> {
     if (reply.status === 401 || reply.status === 403) {
       throw new AgentSourceError('signInRequired', 'Paperclip toto spojenie nepovolil.');
     }

@@ -2,6 +2,7 @@ import { Icon, IconButton, Tabs } from '@relay/ui';
 import type { ComponentType } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { type RightTab, useUiStore } from '../../state/ui-store';
+import { AgentWorkSide } from '../agent-work/AgentWorkSide';
 import { AgentRunDetail } from '../agents/AgentRunDetail';
 import { openRight, setRightOpen } from '../mail/navigation';
 import { AiChatPane } from './AiChatPane';
@@ -15,6 +16,8 @@ import { rightPanelOf } from './right-panel-state';
 const OWN_PANE: Readonly<Record<Exclude<RightPanelContent, 'none'>, ComponentType>> = {
   next: NextPane,
   agentRun: AgentRunDetail,
+  agentWork: AgentWorkSide,
+  agentTalk: AgentWorkSide,
   mail: ContactPane,
 };
 

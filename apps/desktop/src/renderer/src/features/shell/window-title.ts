@@ -3,6 +3,7 @@ import type { Folder } from '../../state/folders';
 const TITLES: Readonly<Partial<Record<Folder['kind'], string>>> = {
   next: 'Na rade',
   agents: 'Agenti',
+  agentRun: 'Agenti',
   sources: 'Zdroje',
   discord: 'Discord',
   discordHome: 'Discord',

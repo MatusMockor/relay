@@ -5,6 +5,21 @@ import type { AttachmentTempFiles } from './attachment-temp-files';
 import type { FileQuarantine } from './file-quarantine';
 import type { FileViewer } from './file-viewer';
 
+export type AttachmentRefusal = 'unsafeType' | 'unprotected';
+
+const REFUSALS: Readonly<Record<AttachmentRefusal, string>> = {
+  unsafeType:
+    'Tento typ súboru sa z bezpečnostných dôvodov nedá otvoriť priamo. Stiahni ho a otvor ručne.',
+  unprotected: 'Súbor sa nepodarilo bezpečne pripraviť na otvorenie. Stiahni ho a otvor ručne.',
+};
+
+export class AttachmentRefusedError extends ValidationError {
+  constructor(readonly reason: AttachmentRefusal) {
+    super(REFUSALS[reason]);
+    this.name = 'AttachmentRefusedError';
+  }
+}
+
 export class AttachmentLauncher {
   constructor(
     private readonly files: AttachmentTempFiles,
@@ -14,15 +29,11 @@ export class AttachmentLauncher {
 
   async open(attachment: OpenAttachmentInput): Promise<void> {
     if (!canOpenAttachmentExternally(attachment.filename)) {
-      throw new ValidationError(
-        'Tento typ súboru sa z bezpečnostných dôvodov nedá otvoriť priamo. Stiahni ho a otvor ručne.',
-      );
+      throw new AttachmentRefusedError('unsafeType');
     }
     const { path, marked } = await this.write(attachment);
     if (!marked) {
-      throw new ValidationError(
-        'Súbor sa nepodarilo bezpečne pripraviť na otvorenie. Stiahni ho a otvor ručne.',
-      );
+      throw new AttachmentRefusedError('unprotected');
     }
     await this.viewer.open(path);
   }

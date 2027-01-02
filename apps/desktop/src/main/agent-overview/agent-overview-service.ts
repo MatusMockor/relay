@@ -18,6 +18,7 @@ export interface AgentOverviewServiceDeps {
   readonly loadSources: () => Promise<readonly AgentSource[]>;
   readonly collector: AgentSourceCollector;
   readonly timers: Timers;
+  readonly now: () => Date;
   readonly logger: Logger;
 }
 
@@ -56,6 +57,15 @@ export class AgentOverviewService {
     await this.transition;
     await Promise.all(this.pollers.map((poller) => poller.refresh()));
     return this.latest();
+  }
+
+  async refreshSource(source: AgentSourceKind): Promise<void> {
+    await this.transition;
+    await this.pollers.find(({ kind }) => kind === source)?.refreshAgain();
+  }
+
+  refuseSignIn(source: AgentSourceKind): void {
+    this.pollers.find(({ kind }) => kind === source)?.refuseSignIn();
   }
 
   latest(): AgentOverview {
@@ -130,6 +140,7 @@ export class AgentOverviewService {
       source,
       collector: this.deps.collector,
       timers: this.deps.timers,
+      now: this.deps.now,
       intervalMs: () => (this.views > 0 ? VISIBLE_REFRESH_MS : BACKGROUND_REFRESH_MS),
       publish: (snapshot) => {
         this.changes.publish({ type: 'source.changed', snapshot });

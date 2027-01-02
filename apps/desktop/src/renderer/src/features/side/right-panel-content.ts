@@ -1,6 +1,6 @@
 import type { Folder } from '../../state/folders';
 
-export type RightPanelContent = 'next' | 'agentRun' | 'mail' | 'none';
+export type RightPanelContent = 'next' | 'agentRun' | 'agentWork' | 'agentTalk' | 'mail' | 'none';
 
 export interface RightPanelPlace {
   readonly folder: Folder;
@@ -22,6 +22,9 @@ export const rightPanelContentOf = (folder: Folder): RightPanelContent => {
   }
   if (folder.kind === 'agents') {
     return 'agentRun';
+  }
+  if (folder.kind === 'agentRun') {
+    return folder.ref.source === 'hermes' ? 'agentTalk' : 'agentWork';
   }
   return WITHOUT_OWN_CONTENT.includes(folder.kind) ? 'none' : 'mail';
 };

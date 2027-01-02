@@ -41,6 +41,9 @@
 @import './discord-web.css';
 @import './discord-home.css';
 @import './agents.css';
+@import './agent-work.css';
+@import './agent-work-requests.css';
+@import './agent-work-side.css';
 @import './next.css';
 @import './next-preview.css';
 @import './side-narrow.css';
@@ -64,6 +67,7 @@
 @import './rule-from-mail.css';
 @import './launcher.css';
 @import './launcher-summary.css';
+@import './new-work.css';
 @import './discord-launch.css';
 @import './model-picker.css';
 @import './onboarding.css';

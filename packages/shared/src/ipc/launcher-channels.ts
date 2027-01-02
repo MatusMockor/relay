@@ -4,6 +4,7 @@ import {
   LauncherCatalogInputSchema,
   LauncherCatalogSchema,
   LauncherConnectionSchema,
+  LauncherContinueInputSchema,
   LauncherDraftIdSchema,
   LauncherDraftSchema,
   LauncherEarlierSchema,
@@ -36,6 +37,7 @@ export const launcherInvokeChannels = {
     z.object({ draftId: LauncherDraftIdSchema }),
     LauncherOptionsSchema,
   ),
+  'local.launcher.ownOptions': invokeChannel(z.undefined(), LauncherOptionsSchema),
   'local.launcher.refreshMachines': invokeChannel(z.undefined(), LauncherMachinesSchema),
   'local.launcher.catalog': invokeChannel(LauncherCatalogInputSchema, LauncherCatalogSchema),
   'local.launcher.refreshProjects': invokeChannel(
@@ -55,6 +57,10 @@ export const launcherInvokeChannels = {
   'local.launcher.reconcile': invokeChannel(
     z.object({ draftId: LauncherDraftIdSchema }),
     LauncherEarlierSchema,
+  ),
+  'local.launcher.continueLaunch': invokeChannel(
+    LauncherContinueInputSchema,
+    LauncherLaunchResultSchema,
   ),
   'local.launcher.launch': invokeChannel(LauncherLaunchInputSchema, LauncherLaunchResultSchema),
 };

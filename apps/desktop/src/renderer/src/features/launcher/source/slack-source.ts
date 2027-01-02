@@ -1,5 +1,5 @@
 import { type ChatClient, MailClientError } from '@relay/client';
-import type { ChatMessage, ChatMessageId, LauncherSource } from '@relay/shared';
+import type { ChatMessage, ChatMessageId, LauncherSlackSource } from '@relay/shared';
 import { threadTsOf } from '../../messenger/thread/thread-target';
 import type { LaunchScope } from './launch-scope';
 
@@ -30,7 +30,7 @@ export const loadSlackSource = async (
   client: ChatClient,
   message: ChatMessage,
   scope: LaunchScope,
-): Promise<LauncherSource> => {
+): Promise<LauncherSlackSource> => {
   const [connections, conversations, permalink, messages] = await Promise.all([
     client.listConnections(),
     client.listConversations(),

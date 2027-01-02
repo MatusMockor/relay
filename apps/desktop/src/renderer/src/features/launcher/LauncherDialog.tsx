@@ -8,12 +8,7 @@ import { LauncherSession } from './LauncherSession';
 import { LauncherSignIn } from './sign-in/LauncherSignIn';
 import { SignInRequestContext } from './sign-in/sign-in-request';
 import { useSignInGate } from './sign-in/use-sign-in-gate';
-
-const START_PLACES =
-  '[role="dialog"], input, select, textarea, [role="radio"], [data-launch-start]';
-
-const startsLaunch = (target: EventTarget | null): boolean =>
-  target instanceof Element && target.matches(START_PLACES);
+import { handleStartShortcut } from './start-shortcut';
 
 export interface LauncherDialogProps {
   readonly client: LauncherClient;
@@ -24,19 +19,7 @@ export interface LauncherDialogProps {
 export function LauncherDialog({ client, opening, onClose }: LauncherDialogProps) {
   const { ready, asked, signIn, requestSignIn } = useSignInGate(client);
   const shortcut = useRef<(() => void) | null>(null);
-  const onKey = (event: KeyboardEvent): boolean => {
-    if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) {
-      return false;
-    }
-    if (!startsLaunch(event.target)) {
-      return false;
-    }
-    event.preventDefault();
-    if (!event.repeat) {
-      shortcut.current?.();
-    }
-    return true;
-  };
+  const onKey = (event: KeyboardEvent): boolean => handleStartShortcut(event, shortcut.current);
   return (
     <Sheet label={LAUNCHER_TITLE} className="lch" onClose={onClose} onKey={onKey}>
       <header className="lch-head">

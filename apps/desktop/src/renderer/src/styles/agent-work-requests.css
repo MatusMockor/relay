@@ -1,0 +1,101 @@
+.aw-bars {
+  flex: none;
+  max-height: 44%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.aw-bars:has(.aw-bar) {
+  padding-top: 2px;
+}
+.aw-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 19px 0;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--warn-tint-35);
+  border-radius: var(--radius-md);
+  background: var(--warn-tint-6);
+  color: var(--fg2);
+  font-size: var(--fs-base);
+}
+.aw-bar-t,
+.aw-bar > p {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+}
+.aw-bar-t {
+  display: grid;
+  gap: 4px;
+}
+.aw-bar p {
+  margin: 0;
+}
+.aw-bar .fg,
+.aw-bar b {
+  color: var(--fg);
+  font-weight: var(--w-medium);
+}
+.aw-bar .cm-body {
+  max-width: none;
+  color: var(--fg2);
+  font-size: var(--fs-base);
+}
+.aw-bar .cm-body code {
+  white-space: pre-wrap;
+  color: var(--fg);
+  font-size: 12px;
+}
+.aw-bar .cm-body pre {
+  max-height: none;
+  overflow: visible;
+}
+.aw-bar .cm-body pre code {
+  overflow-wrap: anywhere;
+}
+.aw-bar:has(pre) .aw-bar-t {
+  flex-basis: 100%;
+}
+.aw-bar-f {
+  display: flex;
+  flex: 0 1 auto;
+  align-self: flex-end;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 100%;
+  margin-left: auto;
+}
+.aw-words {
+  overflow-wrap: anywhere;
+}
+.aw-bar:has(.aw-picks) .aw-bar-t,
+.aw-picks {
+  flex: 1 1 100%;
+}
+.aw-picks {
+  display: grid;
+  gap: 4px;
+}
+.aw-pick {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  color: var(--fg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.aw-bar-f:has(.aw-picks) {
+  flex: 1 1 100%;
+}
+.aw-bars + .cm-cmp {
+  margin-top: 12px;
+}
+@container main (max-width: 600px) {
+  .aw-bar {
+    margin-inline: 12px;
+  }
+}

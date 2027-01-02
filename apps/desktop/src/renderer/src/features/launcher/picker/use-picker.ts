@@ -25,7 +25,7 @@ import { useState } from 'react';
 import type { LauncherClient } from '../launcher-client';
 import { carriedChoice, isMachineLost } from './choice';
 import { useCatalog } from './use-catalog';
-import { useMachines } from './use-machines';
+import { type OptionsLoader, useMachines } from './use-machines';
 import { type ProjectList, useProjectList } from './use-project-list';
 import { type Wishes, withFirstWish, withLastWish } from './wishes';
 
@@ -70,12 +70,12 @@ const START: PickerBase = { environmentId: null, previous: null, wishes: null, r
 export const usePicker = (
   client: LauncherClient,
   openingId: number,
-  draftId: string | null,
+  loadOptions: OptionsLoader | null,
   defaultModel: LauncherModelReference | null,
 ): Picker => {
   const [base, setBase] = useState(START);
   const [edited, setEdited] = useState<EditedProposal | null>(null);
-  const machines = useMachines(client, openingId, draftId);
+  const machines = useMachines(client, openingId, loadOptions);
   const { list, preferred } = machines;
   const lost = isMachineLost(list, base.environmentId);
   const environmentId =

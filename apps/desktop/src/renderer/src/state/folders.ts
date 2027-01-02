@@ -1,14 +1,16 @@
 import type { AccountScope, ThreadListParams } from '@relay/client';
-import type {
-  AccountId,
-  AgentSourceKind,
-  ChatConnectionId,
-  ChatConversationId,
-  FolderView,
-  LabelId,
-  MailboxId,
-  SplitId,
-  TaskSystemConnectionId,
+import {
+  type AccountId,
+  type AgentSourceKind,
+  agentWorkKeyOf,
+  type AgentWorkRef,
+  type ChatConnectionId,
+  type ChatConversationId,
+  type FolderView,
+  type LabelId,
+  type MailboxId,
+  type SplitId,
+  type TaskSystemConnectionId,
 } from '@relay/shared';
 
 export type SecondaryView = Exclude<FolderView, 'inbox' | 'mailbox' | 'label'>;
@@ -27,7 +29,8 @@ export type Folder =
   | { readonly kind: 'chatConversation'; readonly conversationId: ChatConversationId }
   | { readonly kind: 'discord'; readonly shortcutId: string }
   | { readonly kind: 'discordHome' }
-  | { readonly kind: 'agents'; readonly source: AgentSourceKind | null };
+  | { readonly kind: 'agents'; readonly source: AgentSourceKind | null }
+  | { readonly kind: 'agentRun'; readonly ref: AgentWorkRef };
 
 const MAIL_KINDS = ['inbox', 'view', 'label', 'mailbox'] as const;
 
@@ -49,6 +52,14 @@ export const agentsFolder = (source: AgentSourceKind | null): Folder => ({
 });
 
 export const AGENTS: Folder = agentsFolder(null);
+
+export const agentRunFolder = (ref: AgentWorkRef): Folder => ({ kind: 'agentRun', ref });
+
+export const openAgentWorkOf = (folder: Folder): AgentWorkRef | null =>
+  folder.kind === 'agentRun' ? folder.ref : null;
+
+export const sidebarFolderOf = (folder: Folder): Folder =>
+  folder.kind === 'agentRun' ? agentsFolder(folder.ref.source) : folder;
 
 export const isMailFolder = (folder: Folder): folder is MailFolder =>
   MAIL_KINDS.some((kind) => kind === folder.kind);
@@ -93,6 +104,9 @@ export const folderKey = (folder: Folder): string => {
   }
   if (folder.kind === 'agents') {
     return folder.source === null ? 'agents' : `agents:${folder.source}`;
+  }
+  if (folder.kind === 'agentRun') {
+    return `agentRun:${agentWorkKeyOf(folder.ref)}`;
   }
   if (folder.kind === 'view') {
     return `view:${folder.view}`;

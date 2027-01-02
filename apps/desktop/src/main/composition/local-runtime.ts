@@ -121,6 +121,7 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
     timers: input.timers,
     clock: input.clock,
     logger: input.logger,
+    ...(input.agentWork === undefined ? {} : { workFactories: input.agentWork }),
   });
   const launcher = createLauncher({
     directory: input.paths.userData,
@@ -165,6 +166,7 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
       oauth: core.oauth,
       calendarOAuth,
       agentOverview: agentOverview.handlers,
+      agentWork: agentOverview.work,
       ai: {
         registry: aiRunners,
         models: aiModels,

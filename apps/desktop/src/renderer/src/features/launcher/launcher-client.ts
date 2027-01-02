@@ -4,6 +4,7 @@ import type {
   LauncherCatalog,
   LauncherCatalogInput,
   LauncherConnection,
+  LauncherContinueInput,
   LauncherDraft,
   LauncherEarlier,
   LauncherLaunchInput,
@@ -29,6 +30,7 @@ export interface LauncherClient {
   signOut(): Promise<LauncherSignOutResult>;
   open(source: LauncherSource): Promise<LauncherDraft>;
   options(draftId: string): Promise<LauncherOptions>;
+  ownOptions(): Promise<LauncherOptions>;
   refreshMachines(): Promise<LauncherMachines>;
   catalog(input: LauncherCatalogInput): Promise<LauncherCatalog>;
   refreshProjects(environmentId: string): Promise<LauncherProjects>;
@@ -37,6 +39,7 @@ export interface LauncherClient {
   defaultModel(): Promise<LauncherModelReference | null>;
   setDefaultModel(model: LauncherModelReference): Promise<LauncherModelReference>;
   reconcile(draftId: string): Promise<LauncherEarlier>;
+  continueLaunch(input: LauncherContinueInput): Promise<LauncherLaunchResult>;
   launch(input: LauncherLaunchInput): Promise<LauncherLaunchResult>;
 }
 
@@ -58,6 +61,7 @@ export const createLauncherClient = (bridge: RelayBridge): LauncherClient => ({
   signOut: () => unwrap(bridge.invoke('local.launcher.signOut')),
   open: (source) => unwrap(bridge.invoke('local.launcher.open', source)),
   options: (draftId) => unwrap(bridge.invoke('local.launcher.options', { draftId })),
+  ownOptions: () => unwrap(bridge.invoke('local.launcher.ownOptions')),
   refreshMachines: () => unwrap(bridge.invoke('local.launcher.refreshMachines')),
   catalog: (input) => unwrap(bridge.invoke('local.launcher.catalog', input)),
   refreshProjects: (environmentId) =>
@@ -67,5 +71,6 @@ export const createLauncherClient = (bridge: RelayBridge): LauncherClient => ({
   defaultModel: () => unwrap(bridge.invoke('local.launcher.defaultModel')),
   setDefaultModel: (model) => unwrap(bridge.invoke('local.launcher.setDefaultModel', model)),
   reconcile: (draftId) => unwrap(bridge.invoke('local.launcher.reconcile', { draftId })),
+  continueLaunch: (input) => unwrap(bridge.invoke('local.launcher.continueLaunch', input)),
   launch: (input) => unwrap(bridge.invoke('local.launcher.launch', input)),
 });

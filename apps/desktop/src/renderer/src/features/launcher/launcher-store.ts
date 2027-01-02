@@ -16,9 +16,13 @@ export const useLauncherStore = create<{ readonly opening: LauncherOpening | nul
   opening: null,
 }));
 
-export const openLauncher = (target: LauncherTarget): void => {
+export const nextOpeningId = (): number => {
   lastOpening += 1;
-  useLauncherStore.setState({ opening: { id: lastOpening, target } });
+  return lastOpening;
+};
+
+export const openLauncher = (target: LauncherTarget): void => {
+  useLauncherStore.setState({ opening: { id: nextOpeningId(), target } });
 };
 
 export const closeLauncher = (): void => {

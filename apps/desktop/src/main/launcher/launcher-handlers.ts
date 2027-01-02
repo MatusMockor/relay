@@ -33,6 +33,7 @@ export const createLauncherHandlers = (deps: LauncherHandlerDeps): IpcInvokeHand
     'local.launcher.signOut': whenEnabled(() => connections.signOut()),
     'local.launcher.open': whenEnabled((source) => desk.open(source)),
     'local.launcher.options': whenEnabled(({ draftId }) => desk.options(draftId)),
+    'local.launcher.ownOptions': whenEnabled(() => desk.ownOptions()),
     'local.launcher.refreshMachines': whenEnabled(() => catalog.refreshMachines()),
     'local.launcher.catalog': whenEnabled((input) => catalog.read(input)),
     'local.launcher.refreshProjects': whenEnabled((input) => projects.refresh(input)),
@@ -41,6 +42,7 @@ export const createLauncherHandlers = (deps: LauncherHandlerDeps): IpcInvokeHand
     'local.launcher.defaultModel': whenEnabled(() => models.defaultModel()),
     'local.launcher.setDefaultModel': whenEnabled((input) => models.setDefaultModel(input)),
     'local.launcher.reconcile': whenEnabled(({ draftId }) => desk.reconcile(draftId)),
+    'local.launcher.continueLaunch': whenEnabled((input) => desk.continueLaunch(input)),
     'local.launcher.launch': whenEnabled((input) => desk.launch(input)),
   };
 };

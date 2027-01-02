@@ -1,4 +1,9 @@
-import { type AgentSource, AgentSourceCollector, AgentSourceError } from '@relay/agent-overview';
+import {
+  type AgentSource,
+  AgentSourceCollector,
+  AgentSourceError,
+  type AgentSourceReading,
+} from '@relay/agent-overview';
 import { DeviceSettingsStore } from '@relay/local-runtime';
 import {
   AGENT_SOURCE_KEYS,
@@ -28,6 +33,7 @@ const RUN: AgentRun = {
   url: null,
   updatedAt: '2026-12-29T10:00:00.000Z',
   detail: null,
+  work: null,
 };
 
 class CountingSource implements AgentSource {
@@ -37,12 +43,14 @@ class CountingSource implements AgentSource {
 
   constructor(readonly kind: AgentSource['kind']) {}
 
-  read() {
+  held: Promise<void> | null = null;
+
+  async read() {
     this.reads += 1;
-    if (this.error !== null) {
-      return Promise.reject(this.error);
-    }
-    return Promise.resolve({ runs: this.runs, detail: null });
+    await this.held;
+    return this.error === null
+      ? { runs: this.runs, detail: null }
+      : Promise.reject<AgentSourceReading>(this.error);
   }
 }
 
@@ -73,6 +81,7 @@ describe('AgentOverviewService', () => {
       deviceSettings: settings,
       loadSources: () => Promise.resolve([paperclip, hermes]),
       collector: new AgentSourceCollector({ now: () => time.now() }),
+      now: () => time.now(),
       timers: time,
       logger: createTestLogger().logger,
     });
@@ -113,6 +122,22 @@ describe('AgentOverviewService', () => {
     leave();
     await time.advance(BACKGROUND_REFRESH_MS - 1);
     expect(paperclip.reads).toBe(5);
+  });
+
+  it('reads one source again after a write, also while it is being read', async () => {
+    await hide();
+    let release = (): void => undefined;
+    paperclip.held = new Promise((resolve) => {
+      release = resolve;
+    });
+    const before = service.refresh();
+    const after = service.refreshSource('paperclip');
+    await time.advance(0);
+    expect(paperclip.reads).toBe(2);
+    release();
+    await Promise.all([before, after]);
+
+    expect([paperclip.reads, hermes.reads]).toEqual([3, 2]);
   });
 
   it('stops polling and clears the list once every agent source is hidden', async () => {
