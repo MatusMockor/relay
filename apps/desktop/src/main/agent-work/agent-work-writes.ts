@@ -5,6 +5,7 @@ import {
   type AgentWorkRef,
   type AgentWorkReplyInput,
   type AgentWorkResumeInput,
+  type AgentWorkRetryInput,
   type AgentWorkSourceKind,
   type AgentWorkStartInput,
   type AgentWorkStopInput,
@@ -30,6 +31,7 @@ export interface AgentWorkWritesDeps {
 interface RememberedWrite<Value> extends Omit<KeyedWrite<Value>, 'identity' | 'write'> {
   readonly outcomes: WriteOutcomes<Value>;
   readonly write: Write<AgentWorkWrite<Value>>;
+  readonly uncertainMessage?: string;
 }
 
 interface RunAct {
@@ -43,6 +45,7 @@ export class AgentWorkWrites {
   private readonly sent = new WriteOutcomes<null>();
   private readonly started = new WriteOutcomes<AgentWorkRef>();
   private readonly acting = new Map<string, Promise<void>>();
+  private readonly retrying = new Map<string, Promise<AgentWorkWrite<null>>>();
 
   constructor(private readonly deps: AgentWorkWritesDeps) {}
 
@@ -70,6 +73,29 @@ export class AgentWorkWrites {
         write: (source, signal) => source.decide({ ...input, requestId }, signal),
       }),
     );
+  }
+
+  retry(input: AgentWorkRetryInput): Promise<AgentWorkWrite<null>> {
+    const { ref, sourceKey, requestKey } = input;
+    const key = JSON.stringify([agentWorkKeyOf(ref), input.retryKey]);
+    const running = this.retrying.get(key);
+    if (running !== undefined) {
+      return running;
+    }
+    const { shownFrom, key: retryKey } = readMarkedKey(input.retryKey);
+    const retry = this.toRun(ref, () =>
+      this.keyed(ref.source, [sourceKey, shownFrom], {
+        outcomes: this.sent,
+        requestKey,
+        fingerprint: writeFingerprint(['retry', agentWorkKeyOf(ref), retryKey]),
+        write: (source, signal) => source.retry({ ref, retryKey, requestKey }, signal),
+        uncertainMessage: UNCERTAIN_ACTION_MESSAGE,
+      }),
+    ).finally(() => {
+      this.retrying.delete(key);
+    });
+    this.retrying.set(key, retry);
+    return retry;
   }
 
   async start(input: AgentWorkStartInput): Promise<AgentWorkWrite<AgentWorkRef>> {
@@ -110,7 +136,13 @@ export class AgentWorkWrites {
   private async keyed<Value>(
     kind: AgentWorkSourceKind,
     shownFrom: readonly string[],
-    { outcomes, requestKey, fingerprint, write }: RememberedWrite<Value>,
+    {
+      outcomes,
+      requestKey,
+      fingerprint,
+      write,
+      uncertainMessage = UNCERTAIN_MESSAGE,
+    }: RememberedWrite<Value>,
   ): Promise<AgentWorkWrite<Value>> {
     const identity = await this.deps.dispatch.bind(kind, ...shownFrom);
     return outcomes.once({
@@ -122,7 +154,7 @@ export class AgentWorkWrites {
           kind,
           identity,
           write,
-          uncertain: () => ({ status: 'uncertain', message: UNCERTAIN_MESSAGE }),
+          uncertain: () => ({ status: 'uncertain', message: uncertainMessage }),
         }),
     });
   }

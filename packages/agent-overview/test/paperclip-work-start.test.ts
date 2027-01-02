@@ -47,8 +47,8 @@ describe('starting work in Paperclip', () => {
         companyId: COMPANY_ID,
         name: 'Acme Demo',
         agents: [
-          { id: ROBIN_ID, name: 'Robin', paused: false },
-          { id: ALEX_ID, name: 'Alex', paused: true },
+          { id: ROBIN_ID, name: 'Robin', paused: false, role: null },
+          { id: ALEX_ID, name: 'Alex', paused: true, role: null },
         ],
       },
     ]);

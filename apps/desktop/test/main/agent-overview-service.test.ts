@@ -10,6 +10,7 @@ import {
   type AgentOverviewEvent,
   type AgentRun,
   DeviceSettingsSchema,
+  NO_RUN_FACTS,
   type SourceKey,
 } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -34,6 +35,7 @@ const RUN: AgentRun = {
   updatedAt: '2026-12-29T10:00:00.000Z',
   detail: null,
   work: null,
+  ...NO_RUN_FACTS,
 };
 
 class CountingSource implements AgentSource {

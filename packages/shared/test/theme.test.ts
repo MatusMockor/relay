@@ -30,6 +30,7 @@ describe('theme device setting', () => {
       offlineWindow: '6m',
       hiddenSources: [],
       discord: { shortcuts: [], notifications: false },
+      agentNotifications: { waiting: true, failed: true, done: false, muted: [] },
     });
   });
 
