@@ -6,12 +6,13 @@ export function NewWorkButton({ source }: { readonly source: AgentSourceKind | n
   return (
     <Button
       className="nw-open"
+      aria-label={NEW_WORK_TITLE}
       onClick={() => {
         openNewWork({ source });
       }}
     >
       <Icon name="plus" size={14} />
-      {NEW_WORK_TITLE}
+      <span>{NEW_WORK_TITLE}</span>
     </Button>
   );
 }
