@@ -9,7 +9,11 @@ export const ExecutionSchema = z
 export type PaperclipExecution = z.infer<typeof ExecutionSchema>;
 
 export const BlockerAttentionSchema = z
-  .object({ state: z.string(), blockingTreeLive: z.boolean().nullish() })
+  .object({
+    state: z.string(),
+    blockingTreeLive: z.boolean().nullish(),
+    unresolvedBlockerCount: z.number().nullish().catch(null),
+  })
   .nullish()
   .catch(null);
 export type PaperclipBlockerAttention = z.infer<typeof BlockerAttentionSchema>;

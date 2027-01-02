@@ -17,6 +17,12 @@ const DocumentSummarySchema = z.object({
   latestRevisionId: OptionalIdSchema,
 });
 
+const RecoveryActionSchema = z.object({
+  ownerType: z.string().nullish(),
+  cause: z.string().nullish().catch(null),
+  evidence: z.object({ latestRunId: z.string().nullish() }).nullish().catch(null),
+});
+
 export const PaperclipTaskIssueSchema = z.object({
   id: z.uuid(),
   companyId: z.uuid(),
@@ -35,7 +41,8 @@ export const PaperclipTaskIssueSchema = z.object({
   updatedAt: TimestampSchema,
   blockerAttention: BlockerAttentionSchema,
   executionBlocker: z.object({ canContinue: z.boolean().nullish() }).nullish(),
-  activeRecoveryAction: z.object({ ownerType: z.string().nullish() }).nullish(),
+  activeRecoveryAction: RecoveryActionSchema.nullish(),
+  unblockDescriptor: z.unknown(),
   reviewAttention: z.object({ state: z.string() }).nullish(),
   executionPolicy: z
     .object({ stages: z.array(z.object({ id: OptionalIdSchema, type: z.string() })).nullish() })

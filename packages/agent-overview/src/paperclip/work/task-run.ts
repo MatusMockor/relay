@@ -3,6 +3,7 @@ import { byLastEnded, finishedStateOf, isRefusedRun } from '../paperclip-endings
 import { isClosed, type PaperclipTask } from './paperclip-task';
 import type { PaperclipTaskRun } from './paperclip-work-schemas';
 import { isAvailable } from './responsible-agent';
+import { isStrandedBy } from './stranded-task';
 import { toRequests } from './task-requests';
 
 const UNSAFE_FAILURES = new Set(['native_session_cleanup_quarantined']);
@@ -25,9 +26,9 @@ const waitsForDecision = (task: PaperclipTask): boolean =>
   !task.decisions.isComplete ||
   task.approvals.some(({ status }) => status === 'revision_requested');
 
-const canStart = (task: PaperclipTask): boolean =>
+const canStart = (task: PaperclipTask, last: PaperclipTaskRun): boolean =>
   !isClosed(task.issue) &&
-  task.issue.status !== 'blocked' &&
+  (task.issue.status !== 'blocked' || isStrandedBy(task.issue, last)) &&
   !task.issue.executionBlocker &&
   !task.isPaused &&
   !waitsForDecision(task) &&
@@ -38,7 +39,7 @@ const canWork = ({ agents }: PaperclipTask, agentId: string): boolean =>
 
 export const retryableRunOf = (task: PaperclipTask): PaperclipTaskRun | null => {
   const last = lastRunOf(task);
-  if (last === null || finishedStateOf(last.status) !== 'failed' || !canStart(task)) {
+  if (last === null || finishedStateOf(last.status) !== 'failed' || !canStart(task, last)) {
     return null;
   }
   const isOwn = task.issue.assigneeAgentId === last.agentId && canWork(task, last.agentId);

@@ -215,6 +215,27 @@ export class PaperclipBoard {
     this.touch(issue.id);
   }
 
+  strand(run: BoardRun): void {
+    const issue = this.issue(run.issueId);
+    if (issue === undefined) {
+      return;
+    }
+    issue.status = 'blocked';
+    issue.unblockDescriptor = null;
+    issue.blockerAttention = {
+      state: 'needs_attention',
+      blockingTreeLive: false,
+      unresolvedBlockerCount: 0,
+    };
+    issue.activeRecoveryAction = {
+      ownerType: 'board',
+      status: 'active',
+      cause: 'stranded_assigned_issue',
+      evidence: { latestRunId: run.id, latestRunStatus: run.status },
+    };
+    this.touch(issue.id);
+  }
+
   settleHold(issue: BoardIssue): void {
     issue.status = 'blocked';
     issue.activeRecoveryAction = null;

@@ -32,9 +32,17 @@ export interface BoardIssue {
   createdAt: string;
   startedAt: string | null;
   updatedAt: string;
-  blockerAttention?: { state: string; blockingTreeLive: boolean };
+  blockerAttention?: { state: string; blockingTreeLive: boolean; unresolvedBlockerCount?: number };
   executionBlocker?: BoardHold | null;
-  activeRecoveryAction?: { ownerType: string; status: string } | null;
+  activeRecoveryAction?: BoardRecovery | null;
+  unblockDescriptor?: { owner: BoardPrincipal; action: string } | null;
+}
+
+export interface BoardRecovery {
+  ownerType: string;
+  status: string;
+  cause?: string;
+  evidence?: { latestRunId: string; latestRunStatus: string };
 }
 
 export interface BoardHold {
