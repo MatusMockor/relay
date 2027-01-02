@@ -22,6 +22,7 @@ import { HermesDecisions } from './hermes-decisions';
 import { HermesHistory } from './hermes-history';
 import { readProfiles } from './hermes-profiles';
 import { HermesReplies } from './hermes-replies';
+import { HermesSearch } from './hermes-search';
 import { HermesSessionWriter } from './hermes-session-writer';
 import { HermesStarts } from './hermes-starts';
 import { HermesStops } from './hermes-stops';
@@ -47,6 +48,7 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
   private readonly decisions: HermesDecisions;
   private readonly stops: HermesStops;
   private readonly starts: HermesStarts;
+  private readonly finder: HermesSearch;
 
   constructor(private readonly options: HermesAgentWorkOptions) {
     this.writer = new HermesSessionWriter(options.connector);
@@ -55,6 +57,7 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
     this.decisions = new HermesDecisions(this.writer);
     this.stops = new HermesStops(this.writer);
     this.starts = new HermesStarts(this.writer);
+    this.finder = new HermesSearch(this.writer);
   }
 
   watch(ref: HermesWorkRef, listener: AgentWorkListener, signal: AbortSignal): Promise<void> {
@@ -111,8 +114,8 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
     return Promise.reject(unsupportedWork());
   }
 
-  search(): Promise<AgentWorkSearch> {
-    return Promise.reject(unsupportedWork());
+  search(query: string, signal: AbortSignal): Promise<AgentWorkSearch> {
+    return this.finder.search(query, signal);
   }
 
   targets(signal: AbortSignal): Promise<HermesWorkTarget[]> {
