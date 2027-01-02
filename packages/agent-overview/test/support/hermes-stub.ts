@@ -5,6 +5,7 @@ import { readBody, sendJson } from '@relay/config/test-infra';
 import { type WebSocket, WebSocketServer } from 'ws';
 import { HermesGatewayStub } from './hermes-gateway-stub';
 import { storedResults } from './hermes-results-stub';
+import { listed } from './hermes-listing-stub';
 import { ReplyHolds } from './reply-holds';
 
 export interface HermesStubProfile {
@@ -79,6 +80,10 @@ export class HermesStub {
         resolve();
       });
     });
+  }
+
+  get openSockets(): number {
+    return this.sockets.clients.size;
   }
 
   drop(): void {
@@ -187,8 +192,10 @@ export class HermesStub {
       const live = this.gateway.activeRows(String(params.profile));
       return { result: { sessions: [...(profile.active ?? []), ...live] } };
     }
-    const stored = (params.scope === 'live' ? profile.live : profile.stored) ?? [];
     const known = this.gateway.storedRows(String(params.profile), params);
-    return { result: { sessions: [...stored, ...known] } };
+    return listed(
+      [...(profile[params.scope === 'live' ? 'live' : 'stored'] ?? []), ...known],
+      params,
+    );
   }
 }

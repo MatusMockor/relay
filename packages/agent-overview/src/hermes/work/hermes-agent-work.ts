@@ -28,13 +28,13 @@ import { HermesStops } from './hermes-stops';
 import { isRefusal } from './hermes-work-errors';
 import { OpenConversations } from './open-conversations';
 import { OwnerActs } from './owner-acts';
-import type { UnrunCommands } from './unrun-commands';
+import type { CommandFailures } from './command-failures';
 
 export interface HermesAgentWorkOptions {
   readonly connector: HermesConnector;
   readonly timing: WatchTiming;
   readonly now: () => Date;
-  readonly unrun: UnrunCommands;
+  readonly commands: CommandFailures;
 }
 
 export class HermesAgentWork implements AgentWorkSource<'hermes'> {
@@ -50,7 +50,7 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
 
   constructor(private readonly options: HermesAgentWorkOptions) {
     this.writer = new HermesSessionWriter(options.connector);
-    this.history = new HermesHistory(this.writer, options.unrun);
+    this.history = new HermesHistory(this.writer, options.commands);
     this.replies = new HermesReplies(this.writer);
     this.decisions = new HermesDecisions(this.writer);
     this.stops = new HermesStops(this.writer);
@@ -58,7 +58,7 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
   }
 
   watch(ref: HermesWorkRef, listener: AgentWorkListener, signal: AbortSignal): Promise<void> {
-    const { connector, timing, now, unrun } = this.options;
+    const { connector, timing, now, commands } = this.options;
     const watch = new ConversationWatch(
       connector,
       ref,
@@ -71,7 +71,7 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
       signal,
       timing,
       now,
-      unrun,
+      commands,
     );
     if (this.acts.take(ref)) {
       watch.engage();

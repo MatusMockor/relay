@@ -91,16 +91,18 @@ describe('read-only client layer', () => {
     expect(stub.requests).toEqual([]);
   });
 
-  it('refuses Hermes methods that change something', async () => {
-    const { hermes, url, ticket } = await hermesDoor();
-    const socket = await HermesSocket.open(url, ticket, signal);
-    const forbidden: string = 'prompt.submit';
-    const call = socket.call(forbidden as HermesReadMethod, {}, z.unknown());
-    await expect(call).rejects.toMatchObject({ name: 'ForbiddenCallError' });
-    expect(hermes.calls).toEqual([]);
-    socket.close();
-    await hermes.stop();
-  });
+  it.each(['prompt.submit', 'session.resume', 'session.transcript', 'session.detach'])(
+    'refuses the Hermes method %s in the overview',
+    async (method) => {
+      const { hermes, url, ticket } = await hermesDoor();
+      const socket = await HermesSocket.open(url, ticket, signal);
+      const call = socket.call(method as HermesReadMethod, {}, z.unknown());
+      await expect(call).rejects.toMatchObject({ name: 'ForbiddenCallError' });
+      expect(hermes.calls).toEqual([]);
+      socket.close();
+      await hermes.stop();
+    },
+  );
 
   it.each(['session.delete', 'session.close', 'session.mutate', 'config.set', 'vault.code'])(
     'refuses the Hermes method %s also in an open conversation',

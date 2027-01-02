@@ -1,7 +1,8 @@
-import { type AgentRunState, type HermesWorkRef, NO_WORK_FACTS } from '@relay/shared/domain';
+import { type HermesWorkRef, NO_WORK_FACTS } from '@relay/shared/domain';
 import { titleOf } from '../../core/text';
 import type { SourceWorkDetail } from '../../work/agent-work-source';
 import { conversationItems, endsInterrupted } from './conversation-items';
+import { outcomeOf } from './conversation-outcome';
 import { EntryFeed } from './entry-feed';
 import { type QueueFacts, replyKeyOf, replyNoticeOf } from './held-queue';
 import type { HermesEvent, HermesIncoming } from './hermes-work-frames';
@@ -20,6 +21,7 @@ import { momentOf } from './row-items';
 import { ToolFailures } from './tool-failures';
 import { TranscriptWindow } from './transcript-window';
 import type { WorkItem } from './work-items';
+import { outputsOf } from './work-outputs';
 
 const RUNNING: ReadonlyMap<string, boolean> = new Map([
   ['working', true],
@@ -165,7 +167,8 @@ export class ConversationState {
   detail(): SourceWorkDetail {
     const requests = this.requests.open().map(({ view }) => view);
     const working = this.isRunning || (this.inputs.hasQueued && !this.isHeld);
-    const entries = this.feed.read(this.items());
+    const items = this.items();
+    const entries = this.feed.read(items);
     const queue: QueueFacts = { pending: this.inputs.listed, isHeld: this.isHeld };
     const reply = replyOf({
       isReadOnly: this.isReadOnly,
@@ -176,7 +179,13 @@ export class ConversationState {
       ...NO_WORK_FACTS,
       ref: this.ref,
       title: titleOf(this.title, ownPreview(this.session?.preview)),
-      state: this.stateOf(requests.length > 0, working),
+      ...outcomeOf({
+        needsMe: requests.length > 0,
+        working,
+        hasError: this.error !== null,
+        turn: this.turn,
+        rows: this.window.rows,
+      }),
       place: this.place,
       code: null,
       priority: null,
@@ -192,6 +201,7 @@ export class ConversationState {
       replyKey: replyKeyOf(queue),
       replyNotice: replyNoticeOf(queue),
       acceptsFiles: reply.allowed,
+      outputs: outputsOf(items, !this.window.hasEarlier),
     };
   }
 
@@ -249,17 +259,6 @@ export class ConversationState {
       detail: typeof payload.message === 'string' ? payload.message.slice(0, 20_000) : null,
       failed: true,
     };
-  }
-
-  private stateOf(needsMe: boolean, working: boolean): AgentRunState {
-    if (needsMe) {
-      return 'needsMe';
-    }
-    if (working) {
-      return 'working';
-    }
-    const hasFailed = this.error !== null || this.turn.outcome === 'error' || this.hasFailedRow();
-    return hasFailed ? 'failed' : 'done';
   }
 
   private hasFailedRow(): boolean {

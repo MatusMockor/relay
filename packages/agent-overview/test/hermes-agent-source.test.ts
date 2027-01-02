@@ -100,10 +100,14 @@ describe('HermesAgentSource', () => {
   it('calls only read methods and sends no Origin header', async () => {
     await readSource(sourceWith());
     expect(new Set(stub.calls.map((call) => call.method))).toEqual(
-      new Set(['profiles.list', 'session.active_list', 'session.list']),
+      new Set(['profiles.list', 'session.active_list', 'session.list', 'session.events.since']),
     );
     expect(stub.origins).toEqual([undefined]);
-    expect(stub.paths).toEqual(['POST /api/auth/ws-ticket']);
+    const [ticket, ...tails] = stub.paths;
+    expect(ticket).toBe('POST /api/auth/ws-ticket');
+    tails.forEach((path) => {
+      expect(path).toMatch(/^GET \/api\/sessions\/[^/]+\/messages\?/);
+    });
   });
 
   it('keeps the other profiles when one fails', async () => {

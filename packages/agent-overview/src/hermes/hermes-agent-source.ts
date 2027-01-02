@@ -2,60 +2,104 @@ import type { AgentRun, HermesAgentConfig } from '@relay/shared/domain';
 import type { AgentSource, AgentSourceReading } from '../core/agent-source';
 import { AgentSourceError } from '../core/agent-source-error';
 import { LastKnownRuns } from '../core/last-known-runs';
-import { hermesUrl } from './hermes-url';
-import { toHermesRuns } from './hermes-run-mapper';
+import { HermesConnection } from './hermes-connection';
+import { HermesEndings } from './hermes-endings';
+import { HermesNeeds } from './hermes-needs';
 import {
-  HermesActiveListSchema,
-  HermesProfilesSchema,
-  HermesSessionListSchema,
-} from './hermes-schemas';
-import { HermesSocket } from './hermes-socket';
+  type HermesProfile,
+  HermesProfileReader,
+  type ProfileRead,
+  type ProfileRuns,
+} from './hermes-profile-reader';
+import { HermesProfilesSchema } from './hermes-schemas';
+import type { HermesSocket } from './hermes-socket';
 import type { HermesTickets } from './hermes-ticket-source';
-
-const LIVE_LIMIT = 200;
-const STORED_LIMIT = 50;
+import type { StoredTurns } from './work/hermes-stored-messages';
 
 export interface HermesAgentSourceOptions {
   readonly config: HermesAgentConfig;
   readonly tickets: HermesTickets;
+  readonly turns: StoredTurns;
   readonly now?: () => Date;
-}
-
-interface HermesProfile {
-  readonly name: string;
-  readonly label: string;
+  readonly idleMs?: number;
 }
 
 interface HermesProfileReading {
   readonly label: string;
   readonly runs: AgentRun[];
+  readonly limited: boolean;
   readonly isMissing: boolean;
 }
+
+type ReadProfile = (profile: HermesProfile, input: ProfileRead) => Promise<ProfileRuns>;
 
 export class HermesAgentSource implements AgentSource {
   readonly kind = 'hermes';
   private readonly lastKnown = new LastKnownRuns();
+  private readonly connection: HermesConnection;
+  private readonly reader: HermesProfileReader;
+  private profiles: readonly HermesProfile[] | null = null;
 
-  constructor(private readonly options: HermesAgentSourceOptions) {}
-
-  async read(signal: AbortSignal): Promise<AgentSourceReading> {
-    const ticket = await this.options.tickets.take(signal);
-    const socket = await HermesSocket.open(this.socketUrl(), ticket, signal);
-    try {
-      return await this.readProfiles(socket);
-    } finally {
-      socket.close();
-    }
+  constructor(private readonly options: HermesAgentSourceOptions) {
+    const { config, tickets, turns, idleMs } = options;
+    this.connection = new HermesConnection({
+      baseUrl: config.baseUrl,
+      tickets,
+      ...(idleMs === undefined ? {} : { idleMs }),
+    });
+    this.reader = new HermesProfileReader({
+      baseUrl: config.baseUrl,
+      endings: new HermesEndings(turns),
+      needs: new HermesNeeds(),
+    });
   }
 
-  private async readProfiles(socket: HermesSocket): Promise<AgentSourceReading> {
-    const { profiles } = await socket.call('profiles.list', {}, HermesProfilesSchema);
-    this.lastKnown.keepOnly(new Set(profiles.map(({ name }) => name)));
-    const now = this.options.now?.() ?? new Date();
-    const readings = await Promise.all(
-      profiles.map(({ name, display_name }) =>
-        this.readProfile(socket, { name, label: display_name?.trim() || name }, now),
+  read(signal: AbortSignal): Promise<AgentSourceReading> {
+    return this.connection.use(signal, async (socket) => {
+      const profiles = await this.listProfiles(socket);
+      const names = new Set(profiles.map(({ name }) => name));
+      this.lastKnown.keepOnly(names);
+      this.reader.keepOnly(names);
+      this.profiles = profiles;
+      return this.collect(profiles, socket, signal, (profile, input) =>
+        this.reader.read(profile, input),
+      );
+    });
+  }
+
+  readActive(signal: AbortSignal): Promise<AgentSourceReading> {
+    const { profiles } = this;
+    if (profiles === null) {
+      return this.read(signal);
+    }
+    return this.connection.use(signal, (socket) =>
+      this.collect(profiles, socket, signal, (profile, input) =>
+        this.reader.readActive(profile, input),
       ),
+    );
+  }
+
+  release(): void {
+    this.connection.release();
+  }
+
+  private async listProfiles(socket: HermesSocket): Promise<HermesProfile[]> {
+    const { profiles } = await socket.call('profiles.list', {}, HermesProfilesSchema);
+    return profiles.map(({ name, display_name }) => ({
+      name,
+      label: display_name?.trim() || name,
+    }));
+  }
+
+  private async collect(
+    profiles: readonly HermesProfile[],
+    socket: HermesSocket,
+    signal: AbortSignal,
+    read: ReadProfile,
+  ): Promise<AgentSourceReading> {
+    const input = { socket, signal, now: this.options.now?.() ?? new Date() };
+    const readings = await Promise.all(
+      profiles.map((profile) => this.readProfile(profile, input, read)),
     );
     const missing = readings.filter(({ isMissing }) => isMissing).map(({ label }) => label);
     if (missing.length > 0 && missing.length === readings.length) {
@@ -64,52 +108,28 @@ export class HermesAgentSource implements AgentSource {
     return {
       runs: readings.flatMap(({ runs }) => runs),
       detail: missing.length === 0 ? null : `Nenačítané profily: ${missing.join(', ')}.`,
+      limited: readings.some(({ limited }) => limited),
     };
   }
 
-  private async readProfile(
-    socket: HermesSocket,
+  private readProfile(
     profile: HermesProfile,
-    now: Date,
+    input: ProfileRead,
+    read: ReadProfile,
   ): Promise<HermesProfileReading> {
     const { name, label } = profile;
-    return this.sessionsOf(socket, profile, now).then(
-      (runs) => {
-        this.lastKnown.remember(name, runs, now);
-        return { label, runs, isMissing: false };
+    return read(profile, input).then(
+      ({ runs, limited }) => {
+        this.lastKnown.remember(name, runs, input.now);
+        return { label, runs, limited, isMissing: false };
       },
       (error: unknown) => {
-        if (error instanceof AgentSourceError) {
-          return { label, runs: this.lastKnown.recall(name, now), isMissing: true };
+        if (!(error instanceof AgentSourceError)) {
+          throw error;
         }
-        throw error;
+        const runs = this.lastKnown.recall(name, input.now);
+        return { label, runs, limited: false, isMissing: true };
       },
     );
-  }
-
-  private async sessionsOf(socket: HermesSocket, { name, label }: HermesProfile, now: Date) {
-    const list = (scope: 'live' | 'stored', limit: number) =>
-      socket.call(
-        'session.list',
-        { profile: name, scope, picker: true, limit },
-        HermesSessionListSchema,
-      );
-    const [active, live, stored] = await Promise.all([
-      socket.call('session.active_list', { profile: name }, HermesActiveListSchema),
-      list('live', LIVE_LIMIT),
-      list('stored', STORED_LIMIT),
-    ]);
-    return toHermesRuns(active.sessions, [...stored.sessions, ...live.sessions], {
-      profile: name,
-      profileName: label,
-      baseUrl: this.options.config.baseUrl,
-      now,
-    });
-  }
-
-  private socketUrl(): URL {
-    const url = hermesUrl(this.options.config.baseUrl, '/api/ws');
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-    return url;
   }
 }
