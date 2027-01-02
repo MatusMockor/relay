@@ -84,6 +84,7 @@
 .nx-news {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
   min-height: 36px;
@@ -93,7 +94,11 @@
   font-size: var(--fs-sm);
 }
 .nx-news button {
-  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 28px;
+  text-align: left;
+  white-space: normal;
 }
 @container main (max-width: 600px) {
   .nx-news {
