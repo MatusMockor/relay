@@ -33,6 +33,8 @@ export class PaperclipBoard {
   readonly runs: BoardRun[] = [];
   readonly wakes: BoardWake[] = [];
   repeatsAnchor = true;
+  skipsWakes: string | null = null;
+  searchesLeft = 60;
   private ticks = 0;
 
   now(): string {
@@ -118,6 +120,7 @@ export class PaperclipBoard {
       sha256: createHash('sha256').update(bytes).digest('hex'),
       createdByAgentId: null,
       createdByUserId: ME,
+      createdAt: this.now(),
       bytes,
       ...patch,
     };

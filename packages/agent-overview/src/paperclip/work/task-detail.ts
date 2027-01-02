@@ -4,11 +4,10 @@ import {
   type AgentWorkReply,
   type AgentWorkRequest,
   type AgentWorkStep,
-  NO_WORK_FACTS,
 } from '@relay/shared/domain';
 import { toIso } from '../../core/timestamp';
 import type { SourceWorkDetail } from '../../work/agent-work-source';
-import { finishedStateOf } from '../paperclip-endings';
+import { endingOf, finishedStateOf } from '../paperclip-endings';
 import { isClosed, type PaperclipTask, refOfIssue } from './paperclip-task';
 import { replyNoticeOf } from './reply-notice';
 import { planReply } from './reply-plan';
@@ -17,6 +16,8 @@ import { toAssignment, toEntries } from './task-entries';
 import { toRequests } from './task-requests';
 import { replyKeyOf } from './reply-key';
 import { stopKeyOf } from './stop-key';
+import { outputsOf } from './task-outputs';
+import { lastRunOf, retryOf } from './task-run';
 
 const PRIORITIES: Readonly<Record<string, string>> = {
   critical: 'Kritická',
@@ -25,10 +26,8 @@ const PRIORITIES: Readonly<Record<string, string>> = {
   low: 'Nízka',
 };
 
-const lastRunState = ({ issue, runs }: PaperclipTask): AgentRunState | null => {
-  const last = runs.find(({ contextIssueId = issue.id }) => contextIssueId === issue.id);
-  return last === undefined ? null : finishedStateOf(last.status);
-};
+const lastRunState = (task: PaperclipTask): AgentRunState | null =>
+  finishedStateOf(lastRunOf(task)?.status ?? '');
 
 const stateOf = (task: PaperclipTask, requests: readonly AgentWorkRequest[]): AgentRunState => {
   if (requests.length > 0) {
@@ -81,12 +80,12 @@ const closedNotice = (task: PaperclipTask): AgentWorkStep[] => {
 export const toWorkDetail = (task: PaperclipTask): SourceWorkDetail => {
   const { issue } = task;
   const requests = toRequests(task);
+  const state = stateOf(task, requests);
   const reply = replyOf(task);
   return {
-    ...NO_WORK_FACTS,
     ref: refOfIssue(issue),
     title: issue.title,
-    state: stateOf(task, requests),
+    state,
     place: task.companyName,
     code: issue.identifier ?? null,
     priority: PRIORITIES[issue.priority ?? ''] ?? issue.priority ?? null,
@@ -102,5 +101,9 @@ export const toWorkDetail = (task: PaperclipTask): SourceWorkDetail => {
     replyKey: replyKeyOf(task),
     replyNotice: replyNoticeOf(task),
     acceptsFiles: reply.allowed,
+    ending: state === 'done' ? endingOf(issue.status, lastRunOf(task)?.status ?? null) : null,
+    workingRuns: task.liveRuns.length,
+    outputs: outputsOf(task),
+    retry: state === 'failed' ? retryOf(task) : null,
   };
 };

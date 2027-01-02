@@ -85,6 +85,7 @@ export const PaperclipAttachmentSchema = z.object({
   byteSize: z.number().int().nonnegative().nullish(),
   sha256: z.string().nullish(),
   createdByUserId: OptionalIdSchema,
+  createdAt: TimestampSchema.nullish(),
 });
 export type PaperclipAttachment = z.infer<typeof PaperclipAttachmentSchema>;
 export const PaperclipAttachmentsSchema = z.array(PaperclipAttachmentSchema);
@@ -132,12 +133,20 @@ export const PaperclipTaskRunsSchema = z.array(
     createdAt: TimestampSchema,
     startedAt: TimestampSchema.nullish(),
     finishedAt: TimestampSchema.nullish(),
+    errorCode: z.string().nullish(),
+    retryOfRunId: OptionalIdSchema,
   }),
 );
 export type PaperclipTaskRun = z.infer<typeof PaperclipTaskRunsSchema>[number];
 
 export const PaperclipTaskAgentsSchema = z.array(
-  z.object({ id: IdSchema, name: z.string(), status: z.string() }),
+  z.object({
+    id: IdSchema,
+    name: z.string(),
+    status: z.string(),
+    role: z.string().nullish(),
+    title: z.string().nullish(),
+  }),
 );
 export type PaperclipTaskAgent = z.infer<typeof PaperclipTaskAgentsSchema>[number];
 
@@ -153,6 +162,37 @@ export type PaperclipStoredIssue = z.infer<typeof PaperclipStoredIssueSchema>;
 
 export const PaperclipStoredFileSchema = z.object({ id: IdSchema });
 export const PaperclipResolutionSchema = z.object({ status: z.string() });
+export const PaperclipWakeReceiptSchema = z.object({
+  status: z.string(),
+  reason: z.string().nullish(),
+});
+export type PaperclipWakeReceipt = z.infer<typeof PaperclipWakeReceiptSchema>;
+
+const FoundSchema = z.object({
+  score: z.number().catch(0),
+  updatedAt: TimestampSchema.nullish(),
+  issue: z
+    .object({
+      id: z.uuid(),
+      identifier: z.string().nullish(),
+      title: z.string(),
+      status: z.string(),
+    })
+    .nullish(),
+  artifact: z
+    .object({
+      issueId: z.uuid(),
+      issueIdentifier: z.string().nullish(),
+      issueTitle: z.string(),
+    })
+    .nullish(),
+});
+export type PaperclipFound = z.infer<typeof FoundSchema>;
+export const PaperclipSearchSchema = z.object({
+  results: z.array(FoundSchema),
+  hasMore: z.boolean(),
+});
+
 export const PaperclipErrorSchema = z.object({
   error: z.string(),
   code: z.string().nullish(),

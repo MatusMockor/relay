@@ -5,6 +5,8 @@ import { decisionRoutes } from './board-decisions';
 import { issueWriteRoutes } from './board-issue-writes';
 import { readRoutes } from './board-reads';
 import type { BoardReply, BoardRoute } from './board-types';
+import { retryRoutes } from './board-retry';
+import { searchRoutes } from './board-search';
 import { uploadRoutes } from './board-uploads';
 import type { PaperclipBoard } from './paperclip-board';
 
@@ -30,6 +32,8 @@ export class BoardServer {
       ...issueWriteRoutes(board),
       ...decisionRoutes(board),
       ...uploadRoutes(board),
+      ...retryRoutes(board),
+      ...searchRoutes(board),
     ];
   }
 
