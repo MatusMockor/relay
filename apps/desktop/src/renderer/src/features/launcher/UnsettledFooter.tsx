@@ -21,10 +21,15 @@ export function UnsettledFooter({
   return (
     <div className="lch-foot">
       <CancelButton disabled={launching} onCancel={onCancel} />
-      <ActButton disabled={disabled} onClick={onStartAnyway}>
+      <ActButton meaning="start-anyway" disabled={disabled} onClick={onStartAnyway}>
         {launching ? 'Spúšťam…' : 'Spustiť aj tak'}
       </ActButton>
-      <ActButton variant="primary" disabled={launching || checking} onClick={onVerify}>
+      <ActButton
+        meaning="verify"
+        variant="primary"
+        disabled={launching || checking}
+        onClick={onVerify}
+      >
         {checking ? 'Overujem…' : 'Overiť znova'}
       </ActButton>
     </div>
