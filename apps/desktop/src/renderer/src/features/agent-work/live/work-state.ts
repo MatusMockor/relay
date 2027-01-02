@@ -6,13 +6,17 @@ import {
   type AgentWorkProblem,
   withAgentWorkEntry,
 } from '@relay/shared';
+import { replaceEqualDeep } from '@tanstack/react-query';
 import { oldestIn, partsOf } from './assignment';
+import { isGone } from './work-problem';
 
 export interface WorkState {
   readonly detail: AgentWorkDetail | null;
   readonly problem: AgentWorkProblem | null;
   readonly earlier: 'idle' | 'loading' | 'failed';
   readonly extended: boolean;
+  readonly fresh: boolean;
+  readonly knownAt: string | null;
 }
 
 export const NOT_READ: WorkState = {
@@ -20,6 +24,34 @@ export const NOT_READ: WorkState = {
   problem: null,
   earlier: 'idle',
   extended: false,
+  fresh: false,
+  knownAt: null,
+};
+
+export const isCurrent = ({ fresh, problem }: Pick<WorkState, 'fresh' | 'problem'>): boolean =>
+  fresh && problem === null;
+
+export const inDoubt = (state: WorkState): WorkState => ({ ...state, fresh: false });
+
+export const leftWork = (state: WorkState, at: string): WorkState | null =>
+  state.detail === null || isGone(state.problem)
+    ? null
+    : {
+        ...state,
+        problem: null,
+        earlier: 'idle',
+        fresh: false,
+        knownAt: state.knownAt ?? at,
+      };
+
+const keepingSame = (known: AgentWorkDetail | null, detail: AgentWorkDetail): AgentWorkDetail => {
+  const entries = new Map(known?.entries.map((entry) => [entry.id, entry]));
+  return {
+    ...detail,
+    entries: detail.entries.map((entry) =>
+      replaceEqualDeep<AgentWorkEntry>(entries.get(entry.id), entry),
+    ),
+  };
 };
 
 const withEarlier = (known: AgentWorkDetail | null, detail: AgentWorkDetail): AgentWorkDetail => {
@@ -39,18 +71,32 @@ const withEarlier = (known: AgentWorkDetail | null, detail: AgentWorkDetail): Ag
       };
 };
 
-export const applyWorkEvent = (state: WorkState, event: AgentWorkEvent): WorkState => {
+export const withProblem = (
+  state: WorkState,
+  problem: AgentWorkProblem,
+  at: string,
+): WorkState => ({ ...state, problem, knownAt: state.knownAt ?? at });
+
+export const applyWorkEvent = (state: WorkState, event: AgentWorkEvent, at: string): WorkState => {
   if (event.type === 'detail') {
-    const detail = state.extended ? withEarlier(state.detail, event.detail) : event.detail;
-    return { ...state, detail, extended: detail !== event.detail, problem: null };
+    const latest = keepingSame(state.detail, event.detail);
+    const detail = state.extended ? withEarlier(state.detail, latest) : latest;
+    return {
+      ...state,
+      detail,
+      extended: detail !== latest,
+      problem: null,
+      fresh: true,
+      knownAt: null,
+    };
   }
   if (event.type === 'problem') {
-    return { ...state, problem: event.problem };
+    return withProblem(state, event.problem, at);
   }
   if (event.type === 'recovered') {
-    return { ...state, problem: null };
+    return { ...state, problem: null, knownAt: state.fresh ? null : state.knownAt };
   }
-  return state.detail === null
+  return state.detail === null || !state.fresh
     ? state
     : {
         ...state,
