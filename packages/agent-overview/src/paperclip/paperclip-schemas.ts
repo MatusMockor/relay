@@ -97,7 +97,11 @@ export const PaperclipClosedPageSchema = z
 export type PaperclipClosedPage = z.infer<typeof PaperclipClosedPageSchema>;
 
 const CardMetadataSchema = z
-  .object({ issueId: z.string().nullish(), assigneeAgentId: OptionalTextSchema })
+  .object({
+    issueId: z.string().nullish(),
+    assigneeAgentId: OptionalTextSchema,
+    assigneeUserId: OptionalTextSchema,
+  })
   .nullish()
   .catch(null);
 
