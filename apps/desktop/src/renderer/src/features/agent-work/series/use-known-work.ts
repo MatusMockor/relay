@@ -1,15 +1,18 @@
-import { useEffect } from 'react';
-import { runListOf } from '../../agents/run-groups';
+import { useEffect, useMemo } from 'react';
 import { useAgentOverviewQuery, useVisibleAgentClient } from '../../agents/use-agent-overview';
 import { useVisibleAgentSources } from '../../agents/use-visible-overview';
-import { type KnownWork, knownWorkOf } from './known-work';
+import { useWaitingRuns } from '../../agents/use-waiting-runs';
+import type { KnownWork } from './known-work';
 import { observeWork } from './series-store';
 
 export const useKnownWork = (): KnownWork | null => {
-  const { data } = useAgentOverviewQuery(useVisibleAgentClient());
+  const { data: overview } = useAgentOverviewQuery(useVisibleAgentClient());
   const sources = useVisibleAgentSources();
-  const known =
-    data === undefined || sources === null ? null : knownWorkOf(runListOf(data, sources), sources);
+  const waiting = useWaitingRuns();
+  const known = useMemo(
+    () => (overview === undefined || sources === null ? null : { overview, sources, waiting }),
+    [overview, sources, waiting],
+  );
   useEffect(() => {
     observeWork(known);
   }, [known]);

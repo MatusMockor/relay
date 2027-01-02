@@ -1,25 +1,14 @@
-import {
-  type AgentRun,
-  type AgentSourceKind,
-  type AgentWorkRef,
-  agentWorkKeyOf,
-  sameAgentWork,
-} from '@relay/shared';
-import { useMemo } from 'react';
+import { type AgentRun, type AgentWorkRef, agentWorkKeyOf, sameAgentWork } from '@relay/shared';
 import { useAgentOverviewQuery, useVisibleAgentClient } from '../../agents/use-agent-overview';
 import { runListOf } from '../../agents/run-groups';
-import { useVisibleAgentSources } from '../../agents/use-visible-overview';
+import { useWaitingRuns } from '../../agents/use-waiting-runs';
 
 const NO_RUNS: readonly AgentRun[] = [];
 
-const useOpenableRuns = (sources: readonly AgentSourceKind[] | null): readonly AgentRun[] => {
+const useSourceRuns = (source: AgentWorkRef['source']): readonly AgentRun[] => {
   const { data } = useAgentOverviewQuery(useVisibleAgentClient());
-  const runs = data === undefined || sources === null ? NO_RUNS : runListOf(data, sources).runs;
-  return useMemo(() => runs.filter(({ work }) => work !== null), [runs]);
+  return data === undefined ? NO_RUNS : runListOf(data, [source]).runs;
 };
-
-const useSourceRuns = (source: AgentWorkRef['source']): readonly AgentRun[] =>
-  useOpenableRuns([source]);
 
 export const useWorkRun = (ref: AgentWorkRef): AgentRun | null => {
   const runs = useSourceRuns(ref.source);
@@ -37,9 +26,7 @@ const othersOf = (ref: AgentWorkRef, runs: readonly AgentRun[]): readonly AgentR
 
 export const useOtherRuns = (ref: AgentWorkRef): OtherRuns => {
   const ofSource = othersOf(ref, useSourceRuns(ref.source));
-  const waiting = othersOf(ref, useOpenableRuns(useVisibleAgentSources())).filter(
-    ({ state }) => state === 'needsMe',
-  );
+  const waiting = othersOf(ref, useWaitingRuns());
   return ref.source === 'paperclip' && waiting.length > 0
     ? { waiting: true, runs: waiting }
     : { waiting: false, runs: ofSource };

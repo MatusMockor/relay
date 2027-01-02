@@ -94,7 +94,7 @@ describe('runs in the next view', () => {
     await show(waiting('Druhá', 10), waiting('Prvá', 30), FAILED);
     fireEvent.click(button('Vybaviť čakajúce (2)'));
 
-    expect(useSeriesStore.getState().series?.runs.map(({ title }) => title)).toEqual([
+    expect(useSeriesStore.getState().series?.items.map(({ run }) => run.title)).toEqual([
       'Prvá',
       'Druhá',
     ]);

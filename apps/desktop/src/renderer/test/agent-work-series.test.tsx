@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { postponeRun } from '../src/features/agents/postponed/postponed-store';
 import { useUiStore } from '../src/state/ui-store';
 import { PAPERCLIP_WORK } from './support/agent-work-bridge';
 import { click, typeInto } from './support/messenger';
@@ -254,5 +255,16 @@ describe('the next waiting run without a series', () => {
     await settled();
     await isOpened(COFFEE);
     expect(stub.writes.decide).toHaveLength(1);
+  });
+
+  it('leaves out what the owner has put aside', async () => {
+    const { agents, stub } = workStub(coffee(), chat(), room());
+    showRuns(agents, THREE);
+    act(() => {
+      postponeRun(CHAT_RUN, null, new Date('2026-12-29T12:00:00.000Z'));
+    });
+    await showWork(stub, PAPERCLIP_WORK);
+    click(await inWork().findByRole('button', { name: 'Ďalšia čakajúca (1)' }));
+    await isReady(ROOM);
   });
 });

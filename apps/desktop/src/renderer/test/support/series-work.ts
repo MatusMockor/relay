@@ -38,8 +38,8 @@ const runOf = (title: string, work: AgentWorkRef, at: string): AgentRun =>
     work,
   });
 
-export const COFFEE_RUN = runOf(COFFEE, PAPERCLIP_WORK, '11:00');
-export const CHAT_RUN = runOf(CHAT, HERMES_WORK, '10:30');
+export const COFFEE_RUN = runOf(COFFEE, PAPERCLIP_WORK, '09:00');
+export const CHAT_RUN = runOf(CHAT, HERMES_WORK, '09:30');
 export const ROOM_RUN = runOf(ROOM, OTHER_PAPERCLIP_WORK, '10:00');
 export const LATE_RUN = runOf(LATE, LATE_WORK, '11:30');
 export const CODE_RUN = agentRun({
