@@ -52,7 +52,8 @@ describe('PaperclipAgentSource', () => {
       url: 'http://127.0.0.1:43100/ACM/approvals/a',
     });
     expect(snapshot.runs.find((item) => item.title === 'Úloha 1')).toMatchObject({
-      detail: 'Robin',
+      agent: 'Robin',
+      detail: null,
       url: `http://127.0.0.1:43100/ACM/agents/${AGENT_ID}/runs/run-1`,
     });
   });
@@ -159,13 +160,13 @@ describe('PaperclipAgentSource', () => {
     stub.finished = [...many(150, RECENT), failure, ...many(300, EXPIRED)];
     const found = await readSource(sourceWith());
     expect(statesByTitle(found.runs)).toEqual({ 'Úloha 2': 'failed' });
-    expect(found.detail).toBeNull();
+    expect(found).toMatchObject({ detail: null, limited: false });
     expect(pages()).toBe(1);
 
     stub.finished = [...many(1_000, RECENT), failure];
     const cut = await readSource(sourceWith());
     expect(cut.runs).toEqual([]);
-    expect(cut.detail).toBe('Zoznam je skrátený.');
+    expect(cut).toMatchObject({ detail: 'Zoznam je skrátený.', limited: true });
     expect(pages()).toBe(2);
   });
 
@@ -213,7 +214,7 @@ describe('PaperclipAgentSource', () => {
     stub.finished = [run(1, 'succeeded', { agentName: undefined, finishedAt: RECENT })];
     const snapshot = await readSource(sourceWith());
     expect(stub.requests.every((request) => request.startsWith('GET /api/companies'))).toBe(true);
-    expect(snapshot.runs[0]?.detail).toBe('Robin');
+    expect(snapshot.runs[0]?.agent).toBe('Robin');
     expect(JSON.stringify(snapshot)).not.toContain('hidden');
   });
 

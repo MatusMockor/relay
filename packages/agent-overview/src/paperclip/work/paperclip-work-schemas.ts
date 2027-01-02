@@ -45,6 +45,7 @@ export const PaperclipTaskIssueSchema = z.object({
     })
     .nullish(),
   documentSummaries: z.array(DocumentSummarySchema).nullish(),
+  workProducts: z.array(z.object({ id: z.string() })).nullish(),
 });
 export type PaperclipTaskIssue = z.infer<typeof PaperclipTaskIssueSchema>;
 

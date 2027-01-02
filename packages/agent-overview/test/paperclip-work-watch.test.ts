@@ -142,7 +142,8 @@ describe('watching a Paperclip task', () => {
     ],
     [
       'a file',
-      (id: string) => world.board.addFile(id, { originalFilename: 'nový.pdf' }),
+      (id: string) =>
+        world.board.addFile(id, { originalFilename: 'nový.pdf', createdByAgentId: ROBIN_ID }),
       (detail: AgentWorkDetail) => JSON.stringify(detail.entries).includes('nový.pdf'),
     ],
   ])('shows %s created on an idle task with the next look', async (_name, create, isShown) => {
@@ -160,7 +161,7 @@ describe('watching a Paperclip task', () => {
     });
     const looks = world.stub.requests
       .slice(before, watched.requestsBefore[shownAt()])
-      .filter((item) => item.endsWith('/live-runs'));
+      .filter((item) => item.endsWith('/interactions'));
     expect(looks.length).toBeLessThanOrEqual(2);
     await watched.stop();
   });

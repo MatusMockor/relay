@@ -140,6 +140,7 @@ export class PaperclipBoard {
       result: null,
     };
     this.interactions.push(interaction);
+    this.touch(issueId);
     return interaction;
   }
 
@@ -171,11 +172,18 @@ export class PaperclipBoard {
       ...patch,
     };
     this.runs.push(run);
+    this.touchOwned(run);
     return run;
   }
 
   issue(reference: string): BoardIssue | undefined {
     return this.issues.find(({ id, identifier }) => id === reference || identifier === reference);
+  }
+
+  endRun(run: BoardRun, status: string): void {
+    run.status = status;
+    run.finishedAt = this.now();
+    this.touchOwned(run);
   }
 
   isStalled({ id, status, assigneeUserId, executionState }: BoardIssue): boolean {
@@ -212,6 +220,12 @@ export class PaperclipBoard {
     const issue = this.issue(issueId);
     if (issue !== undefined) {
       issue.updatedAt = at;
+    }
+  }
+
+  private touchOwned({ issueId, agentId }: BoardRun): void {
+    if (this.issue(issueId)?.assigneeAgentId === agentId) {
+      this.touch(issueId);
     }
   }
 }

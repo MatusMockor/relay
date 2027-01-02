@@ -19,9 +19,14 @@ import {
 } from './paperclip-schemas';
 
 const COMPANY = '^/api/companies/[0-9a-fA-F-]{36}';
-const LIVE_LIMIT = 50;
+export const LIVE_LIMIT = 50;
 const CARD_LIMIT = 100;
 const MAX_CARD_PAGES = 5;
+
+export interface PaperclipCards {
+  readonly cards: readonly PaperclipCard[];
+  readonly isComplete: boolean;
+}
 
 type Params = Readonly<Record<string, string>>;
 
@@ -87,7 +92,7 @@ export class PaperclipClient {
     return reply.status === 404 ? null : this.parse(reply, PaperclipFinishedRunSchema);
   }
 
-  async waitingCards(companyId: string): Promise<PaperclipCard[]> {
+  async waitingCards(companyId: string): Promise<PaperclipCards> {
     const cards: PaperclipCard[] = [];
     let next: Params = {};
     for (let page = 0; page < MAX_CARD_PAGES; page += 1) {
@@ -99,11 +104,11 @@ export class PaperclipClient {
       );
       cards.push(...items);
       if (nextCursor === null) {
-        return cards;
+        return { cards, isComplete: true };
       }
       next = { cursor: nextCursor };
     }
-    return cards;
+    return { cards, isComplete: false };
   }
 
   newestIssues(companyId: string, limit: number, offset = 0): Promise<PaperclipIssue[]> {

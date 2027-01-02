@@ -58,8 +58,8 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
     signal: AbortSignal,
   ): Promise<void> {
     const reads = new PaperclipWorkReads(this.http, signal, new ReplyCache());
-    const reader = new TaskReader(reads, issueId);
     const { pulse, pace } = this;
+    const reader = new TaskReader(reads, issueId, { completeMs: pace.completeMs, now: Date.now });
     return new TaskWatcher({ reader, issueId, pulse, pace, listener }).run(signal);
   }
 
