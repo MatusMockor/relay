@@ -20,12 +20,15 @@ export const namesSomebody = ({ profile, companyId, agentId }: NewWorkRequest): 
   [profile, companyId, agentId].some((id) => id !== undefined);
 
 const keepRecipient = (request: NewWorkRequest): void => {
+  const state = newWork();
+  if (isLocked(state)) {
+    return;
+  }
   if (namesSomebody(request)) {
     askFor(request);
     return;
   }
-  const state = newWork();
-  if (!hasDraft(state) && !isLocked(state)) {
+  if (!hasDraft(state)) {
     askFor(null);
   }
 };

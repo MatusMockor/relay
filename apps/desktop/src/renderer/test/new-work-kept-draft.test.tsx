@@ -3,6 +3,7 @@ import { act, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GONE } from '../src/features/new-work/agent/work-copy';
 import { useUiStore } from '../src/state/ui-store';
+import { gate } from './support/gate';
 import { hideSources } from './support/live-settings';
 import {
   actionIn,
@@ -204,4 +205,52 @@ describe('a draft for a recipient that the service did not find', () => {
     expect(within(dialog).queryByText(GONE.paperclip)).toBeNull();
     expect(pickedIn(dialog, 'Agent')).toBe('Tester');
   });
+});
+
+describe('a draft that is just being sent', () => {
+  const REFUSED = { code: 'validation_failed', message: 'Zadanie odmietnuté.' } as const;
+
+  it.each([
+    [
+      'Paperclip',
+      { source: 'paperclip', companyId: COMPANY, agentId: WRITER },
+      { source: 'paperclip', companyId: COMPANY, agentId: TESTER },
+    ],
+    [
+      'Hermes',
+      { source: 'hermes', profile: 'vyskum' },
+      { source: 'paperclip', companyId: COMPANY, agentId: TESTER },
+    ],
+  ] as const)(
+    'stays with its recipient in %s when it is refused after another one was asked for',
+    async (_, first, second) => {
+      const held = gate();
+      app.work.refusedStart = held.wait().then(() => REFUSED);
+      const sent = await openDialog(first.source, first);
+      await waitForTargets(sent, first.source === 'hermes' ? 'Profil' : 'Firma');
+      write(sent, TEXT);
+      attach(sent, [textFile('ponuka.txt')]);
+      await within(sent).findByText('ponuka.txt');
+      sendWithShortcut(sent);
+      await within(sent).findByText('Zadávam…');
+      close(sent);
+      const dialog = await openDialog(second.source, second);
+      await within(dialog).findByText('Zadávam…');
+      await act(async () => {
+        held.open();
+        await held.wait();
+      });
+      await within(dialog).findByText(/Zadanie odmietnuté/);
+      app.work.refusedStart = null;
+      within(dialog).getByText('ponuka.txt');
+      sendWithShortcut(dialog);
+
+      await waitFor(() => {
+        expect(app.work.writes.start).toHaveLength(2);
+      });
+      const [refused, repeated] = app.work.writes.start;
+      expect(repeated?.work).toEqual(refused?.work);
+      expect(repeated?.work).toMatchObject(first);
+    },
+  );
 });

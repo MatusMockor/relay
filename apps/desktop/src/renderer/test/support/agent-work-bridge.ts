@@ -110,7 +110,7 @@ export class AgentWorkBridgeStub {
     value: PAPERCLIP_WORK,
   };
   failure: ApiErrorBody | null = null;
-  refusedStart: ApiErrorBody | null = null;
+  refusedStart: ApiErrorBody | Promise<ApiErrorBody> | null = null;
   reading: 'answers' | 'fails' = 'answers';
   holdDetails = false;
   readonly writes: RecordedWrites = {
@@ -212,7 +212,7 @@ export class AgentWorkBridgeStub {
     const name = channel.slice(PREFIX.length) as keyof Answers;
     this.asked.push(name);
     this.record(name, parsed.data);
-    const failure = (name === 'start' ? this.refusedStart : null) ?? this.failure;
+    const failure = (name === 'start' ? await this.refusedStart : null) ?? this.failure;
     if (failure !== null) {
       return { ok: false, error: failure };
     }

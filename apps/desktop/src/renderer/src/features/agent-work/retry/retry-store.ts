@@ -21,6 +21,8 @@ interface KeptRetry extends RetryOffer {
   readonly state: RetryState;
 }
 
+export const MAX_FINISHED_RETRIES = 8;
+
 interface RetryStore {
   readonly retries: Readonly<Record<string, KeptRetry>>;
 }
@@ -46,9 +48,21 @@ const setRetry = (
   state: RetryState,
 ): void => {
   const kept: KeptRetry = { sourceKey, retryKey, source: work.source, state };
-  useRetryStore.setState(({ retries }) => ({
-    retries: { ...retries, [agentWorkKeyOf(work)]: kept },
+  const workKey = agentWorkKeyOf(work);
+  useRetryStore.setState(({ retries: { [workKey]: _before, ...others } }) => ({
+    retries: withinLimit({ ...others, [workKey]: kept }),
   }));
+};
+
+const PENDING: ReadonlySet<RetryState['kind']> = new Set(['sending', 'checking', 'uncertain']);
+
+const isPending = ({ state }: KeptRetry): boolean => PENDING.has(state.kind);
+
+const withinLimit = (retries: RetryStore['retries']): RetryStore['retries'] => {
+  const known = Object.entries(retries);
+  const finished = known.filter(([, kept]) => !isPending(kept)).map(([workKey]) => workKey);
+  const dropped = new Set(finished.slice(0, -MAX_FINISHED_RETRIES));
+  return Object.fromEntries(known.filter(([workKey]) => !dropped.has(workKey)));
 };
 
 const forget = (isForgotten: (workKey: string, kept: KeptRetry) => boolean): void => {

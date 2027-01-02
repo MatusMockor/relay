@@ -12,7 +12,7 @@ import {
   itemsOf,
   nextWaiting,
   observeItems,
-  passGone,
+  passUnavailable,
   previousUnsolved,
   type SeriesItem,
   type SeriesItems,
@@ -133,7 +133,7 @@ export const nextInSeries = (): void => {
     return;
   }
   const closed = changeItem(series.items, item.key, leftItem);
-  const left = known === null ? closed : passGone(closed, item.key, known);
+  const left = passUnavailable(closed, item.key, known);
   const ahead = nextWaiting(left, item.key);
   const items =
     ahead === null && known !== null ? withAdded(left, addedTo(left, known.waiting)) : left;
@@ -145,8 +145,8 @@ export const nextInSeries = (): void => {
 };
 
 export const previousInSeries = (): void => {
-  const { series } = useSeriesStore.getState();
-  const previous = series === null ? null : previousUnsolved(series.items, series.current);
+  const { series, known } = useSeriesStore.getState();
+  const previous = series === null ? null : previousUnsolved(series.items, series.current, known);
   if (previous !== null && series?.finished === false) {
     show(previous);
   }

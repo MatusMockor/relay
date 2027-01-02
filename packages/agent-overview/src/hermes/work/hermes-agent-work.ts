@@ -25,6 +25,7 @@ import { HermesReplies } from './hermes-replies';
 import { HermesSearch } from './hermes-search';
 import { HermesSessionWriter } from './hermes-session-writer';
 import { HermesStarts } from './hermes-starts';
+import type { StoredTurns } from './hermes-stored-messages';
 import { HermesStops } from './hermes-stops';
 import { isRefusal } from './hermes-work-errors';
 import { OpenConversations } from './open-conversations';
@@ -36,6 +37,7 @@ export interface HermesAgentWorkOptions {
   readonly timing: WatchTiming;
   readonly now: () => Date;
   readonly commands: CommandFailures;
+  readonly turns: StoredTurns;
 }
 
 export class HermesAgentWork implements AgentWorkSource<'hermes'> {
@@ -61,7 +63,7 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
   }
 
   watch(ref: HermesWorkRef, listener: AgentWorkListener, signal: AbortSignal): Promise<void> {
-    const { connector, timing, now, commands } = this.options;
+    const { connector, timing } = this.options;
     const watch = new ConversationWatch(
       connector,
       ref,
@@ -73,8 +75,7 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
       },
       signal,
       timing,
-      now,
-      commands,
+      this.options,
     );
     if (this.acts.take(ref)) {
       watch.engage();
