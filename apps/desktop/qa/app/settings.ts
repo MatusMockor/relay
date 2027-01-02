@@ -8,6 +8,7 @@ export type SettingsTab =
   | 'paperclip'
   | 'discordLaunch'
   | 'look'
+  | 'notifications'
   | 'about'
   | 'automations';
 

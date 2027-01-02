@@ -1,7 +1,7 @@
 import dns from 'node:dns';
 import net from 'node:net';
 import tls from 'node:tls';
-import { app, Menu, type PopupOptions, session, shell } from 'electron';
+import { app, Menu, Notification, type PopupOptions, session, shell } from 'electron';
 import type { GuardConfig, GuardedGlobal, GuardState } from './guard-contract';
 
 const DISCORD_PARTITION = 'persist:discord-web';
@@ -15,6 +15,7 @@ const state: GuardState = {
   opened: [],
   blocked: [],
   discordRequests: [],
+  notices: [],
   discordOnline: true,
   showMenus: false,
   menu: null,
@@ -102,6 +103,21 @@ const superviseMenus = (): void => {
   });
 };
 
+const recordNotices = (): void => {
+  Object.assign(Notification, { isSupported: () => true });
+  Object.assign(Notification.prototype, {
+    show(this: Notification) {
+      state.notices.push({
+        title: this.title,
+        body: this.body,
+        click: () => {
+          this.emit('click');
+        },
+      });
+    },
+  });
+};
+
 const serveDiscord = (): void => {
   session.fromPartition(DISCORD_PARTITION).protocol.handle('https', (request) => {
     state.discordRequests.push(request.url);
@@ -118,4 +134,5 @@ routeTls();
 blockOutsideHosts();
 recordOpenedLinks();
 superviseMenus();
+recordNotices();
 void app.whenReady().then(serveDiscord);

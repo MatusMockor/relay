@@ -6,6 +6,7 @@ import type { DeskState } from './desk-state';
 import { uploadedFile } from './uploaded-file';
 import { settleInteraction } from './paperclip-interactions';
 import { type DeskIssue, deskIssue, deskRun, finishRun, ownerComment } from './paperclip-issue';
+import { paperclipWakeup } from './paperclip-wakeup';
 
 const CommentSchema = z.object({
   body: z.string().min(1),
@@ -130,6 +131,7 @@ export const paperclipWrites = (state: DeskState): DeskRoute[] => {
       return issue === undefined ? refused(404, 'Issue not found') : answer(issue, raw, parts);
     });
   return [
+    paperclipWakeup(state),
     write('PATCH', 'issues/:id', change),
     write('POST', 'issues/:id/comments', (issue, raw) => {
       const { data } = CommentSchema.safeParse(parseJsonOrNull(raw));

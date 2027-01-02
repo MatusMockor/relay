@@ -46,6 +46,7 @@ const listed = (conversation: HermesConversation) => ({
   session_id: conversation.id,
   title: conversation.title,
   preview: '',
+  last_reply: conversation.lastReply,
   source: 'tui',
   message_count: conversation.rows.length,
   started_at: conversation.startedAt,
@@ -142,6 +143,24 @@ const interrupt = (conversation: HermesConversation, { execution_generation }: P
   return { status: 'interrupted' };
 };
 
+const listing = (state: HermesDeskState, { profile, scope, query, cursor, limit }: Params) => {
+  const isStored = scope === 'stored';
+  if (!isStored && (query !== undefined || cursor !== undefined)) {
+    return new HermesRefusal('invalid_params');
+  }
+  const wanted = query?.toLowerCase() ?? '';
+  const matching = state
+    .conversationsOf(profile, !isStored)
+    .filter(({ id, title }) => `${id} ${title}`.toLowerCase().includes(wanted));
+  const start = Number(cursor ?? 0);
+  const end = start + limit;
+  return {
+    sessions: matching.slice(start, end).map(listed),
+    scope,
+    ...(isStored ? { next_cursor: end < matching.length ? String(end) : null } : {}),
+  };
+};
+
 const listings = (state: HermesDeskState): Readonly<Record<string, Method>> => ({
   'profiles.list': () => ({
     profiles: [...state.profiles].map(([name, display_name]) => ({ name, display_name })),
@@ -153,13 +172,7 @@ const listings = (state: HermesDeskState): Readonly<Record<string, Method>> => (
       last_active: conversation.lastActiveAt,
     })),
   }),
-  'session.list': ({ profile, scope, query, limit }) => ({
-    sessions: state
-      .conversationsOf(profile, scope === 'live')
-      .filter(({ id, title }) => query === undefined || `${id} ${title}`.includes(query))
-      .slice(0, limit)
-      .map(listed),
-  }),
+  'session.list': (params) => listing(state, params),
 });
 
 export const hermesMethods = (state: HermesDeskState): Readonly<Record<string, Method>> => {
