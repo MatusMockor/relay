@@ -30,6 +30,7 @@ import { ElectronFileDialog } from './files/electron-file-dialog';
 import { PickedFileReader } from './files/picked-file-reader';
 import { registerIpc } from './ipc/register-ipc';
 import { createTrustedSenderPredicate } from './ipc/trusted-sender';
+import { AgentOpenRequests } from './native/agents/agent-open-requests';
 import { electronContextMenuFactory } from './native/context-menu';
 import { WindowContextMenuPresenter } from './native/context-menu-presenter';
 import { contextMenuWindow, electronWindows } from './native/context-menu-window';
@@ -87,6 +88,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
   hardenSession(session.defaultSession);
   const updates = electronAppUpdates(logger);
   const threadOpens = new ThreadOpenRequests();
+  const agentOpens = new AgentOpenRequests();
   const menuCommands = new MenuCommandRequests();
   const rendererView = new RendererView();
   const rendererNotifications = new EventHub<NotificationRequest>();
@@ -128,6 +130,7 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
       attachmentLauncher: await electronAttachmentLauncher(logger),
       updates: updates.service,
       threadOpens,
+      agentOpens,
       menuCommands,
       rendererView,
       rendererNotifications,
@@ -208,6 +211,8 @@ const startApp = async (windowsRef: WindowsRef): Promise<RunningApp> => {
     runtime,
     windows,
     threadOpens,
+    agentOpens,
+    isWindowFocused: () => BrowserWindow.getFocusedWindow() !== null,
     menuCommands,
     rendererView,
     rendererNotifications,

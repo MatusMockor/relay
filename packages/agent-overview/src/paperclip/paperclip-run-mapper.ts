@@ -1,6 +1,6 @@
 import { type AgentRun, NO_RUN_FACTS } from '@relay/shared/domain';
 import { isWithinWindow } from '../core/shown-window';
-import { titleOf } from '../core/text';
+import { nameOf, titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import type { PaperclipActivity, PaperclipRunContext } from './paperclip-activity';
 import { shownCards, toCardRun } from './paperclip-card-run';
@@ -67,6 +67,7 @@ export const toPaperclipRuns = (
       issues.get(run.issueId ?? '')?.title,
       run.issueId ? 'Úloha bez názvu' : 'Beh bez úlohy',
     ),
+    name: nameOf(issues.get(run.issueId ?? '')?.title),
     project: company.name,
     machine: null,
     url: webLink(

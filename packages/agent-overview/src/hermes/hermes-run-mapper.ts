@@ -1,6 +1,6 @@
 import { type AgentRun, NO_RUN_FACTS } from '@relay/shared/domain';
 import { isWithinWindow } from '../core/shown-window';
-import { titleOf } from '../core/text';
+import { nameOf, titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import { hermesUrl } from './hermes-url';
 import type { HermesActiveSession, HermesListedSession } from './hermes-schemas';
@@ -49,6 +49,7 @@ const toRun = (
     source: 'hermes',
     id: `${context.profile}/${session.id}`,
     title: titleOf(session.title, ownPreview(session.preview)),
+    name: nameOf(session.title),
     ...outcome,
     project: context.profileName,
     machine: null,

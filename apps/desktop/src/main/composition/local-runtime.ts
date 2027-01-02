@@ -28,7 +28,7 @@ import { createLauncher } from '../launcher/create-launcher';
 import { ForgettingChatConnections } from '../launcher/forgetting-chat-connections';
 import { ChatFileReader } from '../launcher/source/chat-file-reader';
 import { MailFileReader } from '../launcher/source/mail-file-reader';
-import { createAgentOverview } from './agent-overview';
+import { type AgentOverviewModule, createAgentOverview } from './agent-overview';
 import { createAiRuntime } from './ai-runtime';
 import type { MainProcessContext } from './compose-ipc';
 import { createDesktopChat, type DesktopChat } from './desktop-chat';
@@ -55,6 +55,7 @@ export interface LocalRuntime {
   readonly history: HistoryProgressSource;
   readonly mailToolsEndpoint: MailToolsEndpoint | null;
   readonly chat: DesktopChat;
+  readonly agents: Pick<AgentOverviewModule, 'changes' | 'isOpen'>;
   start(): Promise<void>;
   close(): Promise<void>;
 }
@@ -158,6 +159,7 @@ export const createLocalRuntime = (input: LocalRuntimeInput): LocalRuntime => {
     history: core.history,
     mailToolsEndpoint: mailTools?.endpoint ?? null,
     chat,
+    agents: agentOverview,
     ipc: {
       logger: input.logger.child({ component: 'ipc' }),
       deviceSettings: platform.deviceSettings,

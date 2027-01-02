@@ -5,6 +5,8 @@ import type { NotificationRequest } from '@relay/shared/ipc';
 import { app } from 'electron';
 import type { LocalRuntime } from '../composition/local-runtime';
 import { aboutPanelOptions } from '../native/about-panel';
+import { AgentNotifier } from '../native/agents/agent-notifier';
+import type { AgentOpenRequests } from '../native/agents/agent-open-requests';
 import { AutomationNotifier } from '../native/automation-notifier';
 import type { MenuCommandRequests } from '../native/menu-command-requests';
 import { electronNotifications } from '../native/electron-notification-factory';
@@ -30,6 +32,8 @@ export interface NativeShellDeps {
   readonly runtime: LocalRuntime;
   readonly windows: MainWindowController;
   readonly threadOpens: ThreadOpenRequests;
+  readonly agentOpens: AgentOpenRequests;
+  readonly isWindowFocused: () => boolean;
   readonly menuCommands: MenuCommandRequests;
   readonly rendererView: RendererView;
   readonly rendererNotifications: EventHub<NotificationRequest>;
@@ -98,6 +102,9 @@ export const startNativeShell = (deps: NativeShellDeps): NativeShell => {
     (target) => {
       threadOpens.requestConversation(target);
     },
+    (request) => {
+      deps.agentOpens.request(request);
+    },
   );
   const presenter = new PausableNotificationPresenter(system, pause);
   const notifier = new NewMailNotifier({
@@ -120,9 +127,18 @@ export const startNativeShell = (deps: NativeShellDeps): NativeShell => {
     timers: systemTimers,
     logger,
   });
+  const agents = new AgentNotifier({
+    changes: runtime.agents.changes,
+    settings: () => runtime.infrastructure.deviceSettings.get(),
+    isRead: (run) => deps.isWindowFocused() && runtime.agents.isOpen(run),
+    presenter,
+    timers: systemTimers,
+    logger,
+  });
   notifier.start();
   automations.start();
   chat.start();
+  agents.start();
   const relay = new SessionNotificationRelay({
     view: deps.rendererView,
     gate: pause,
@@ -141,6 +157,7 @@ export const startNativeShell = (deps: NativeShellDeps): NativeShell => {
       notifier.stop();
       automations.stop();
       chat.stop();
+      agents.stop();
       stopRelaying();
       relay.stop();
       system.dispose();
