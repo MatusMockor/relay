@@ -30,11 +30,11 @@ const searchAgents = async (context: FarmContext, query: string): Promise<void> 
   await closeLayers(page);
   await openNext(page);
   await openSearch(page, query);
-  const chosen = searchPlace(page, 'Agenti', true);
-  if ((await chosen.count()) === 0) {
-    await searchPlace(page, 'Agenti', false).click();
+  const scope = searchPlace(page, 'Agenti', false);
+  if ((await scope.count()) > 0) {
+    await scope.click();
+    await searchPlace(page, 'Agenti', true).waitFor();
   }
-  await chosen.waitFor();
 };
 
 const findLocally = async (context: FarmContext): Promise<void> => {
