@@ -1,7 +1,7 @@
 import type { AgentRun, PaperclipAgentConfig } from '@relay/shared/domain';
 import type { AgentSource, AgentSourceReading } from '../core/agent-source';
 import { isWithinWindow } from '../core/shown-window';
-import { PaperclipClient } from './paperclip-client';
+import { LIVE_LIMIT, PaperclipClient } from './paperclip-client';
 import { connectPaperclip, type PaperclipConnectorOptions } from './paperclip-connector';
 import { PaperclipIssueBook } from './paperclip-issue-book';
 import { PaperclipRunHistory } from './paperclip-run-history';
@@ -31,9 +31,11 @@ export class PaperclipAgentSource implements AgentSource {
       const readings = await Promise.all(
         companies.map((company) => this.readCompany(client, company)),
       );
+      const limited = readings.some(({ isComplete }) => !isComplete);
       return {
         runs: readings.flatMap(({ runs }) => runs),
-        detail: readings.every(({ isComplete }) => isComplete) ? null : 'Zoznam je skrátený.',
+        detail: limited ? 'Zoznam je skrátený.' : null,
+        limited,
       };
     } finally {
       link.close();
@@ -45,7 +47,7 @@ export class PaperclipAgentSource implements AgentSource {
     company: PaperclipCompany,
   ): Promise<{ runs: AgentRun[]; isComplete: boolean }> {
     const now = this.options.now?.() ?? new Date();
-    const [cards, live, history, agents] = await Promise.all([
+    const [waiting, live, history, agents] = await Promise.all([
       client.waitingCards(company.id),
       client.liveRuns(company.id),
       this.history.read(client, company.id, now),
@@ -60,7 +62,7 @@ export class PaperclipAgentSource implements AgentSource {
     const runs = toPaperclipRuns(
       {
         company,
-        cards,
+        cards: waiting.cards,
         live,
         finished,
         issues,
@@ -68,6 +70,7 @@ export class PaperclipAgentSource implements AgentSource {
       },
       { webUrl: this.options.config.webUrl, now },
     );
-    return { runs, isComplete: history.isComplete };
+    const isComplete = waiting.isComplete && history.isComplete && live.length < LIVE_LIMIT;
+    return { runs, isComplete };
   }
 }

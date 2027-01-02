@@ -14,8 +14,14 @@ import type { BoardIssue } from './paperclip-board/board-types';
 import { PaperclipStub } from './paperclip-stub';
 import { shownEvent } from './shown-event';
 
-const PACE = { workingMs: 20, idleMs: 20, retryMs: 10, longestRetryMs: 40 };
-const SLOW_PACE = { workingMs: 60_000, idleMs: 60_000, retryMs: 10, longestRetryMs: 40 };
+const PACE = { workingMs: 20, idleMs: 20, completeMs: 400, retryMs: 10, longestRetryMs: 40 };
+const SLOW_PACE = {
+  workingMs: 60_000,
+  idleMs: 60_000,
+  completeMs: 60_000,
+  retryMs: 10,
+  longestRetryMs: 40,
+};
 
 const PATIENCE = { timeout: 10_000, interval: 5 };
 

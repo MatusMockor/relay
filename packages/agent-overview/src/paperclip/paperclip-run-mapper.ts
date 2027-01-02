@@ -1,84 +1,20 @@
-import { type AgentRun, type AgentRunState, NO_RUN_FACTS } from '@relay/shared/domain';
+import { type AgentRun, NO_RUN_FACTS } from '@relay/shared/domain';
 import { isWithinWindow } from '../core/shown-window';
 import { nameOf, titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
-import { reasonOf } from './paperclip-reasons';
-import { issueIdOfCard, paperclipWorkOf } from './paperclip-work-ref';
-import { LIVE_STATUSES } from './paperclip-schemas';
-import type {
-  PaperclipCard,
-  PaperclipCompany,
-  PaperclipFinishedRun,
-  PaperclipIssue,
-  PaperclipLiveRun,
-} from './paperclip-schemas';
+import type { PaperclipActivity, PaperclipRunContext } from './paperclip-activity';
+import { shownCards, toCardRun } from './paperclip-card-run';
+import { endingOf, finishedStateOf, isClosedIssue } from './paperclip-endings';
+import { liveFactsOf } from './paperclip-live-facts';
+import { LIVE_STATUSES, type PaperclipFinishedRun } from './paperclip-schemas';
+import { webLink } from './paperclip-web-link';
+import { paperclipWorkOf } from './paperclip-work-ref';
 
-export interface PaperclipActivity {
-  readonly company: PaperclipCompany;
-  readonly cards: readonly PaperclipCard[];
-  readonly live: readonly PaperclipLiveRun[];
-  readonly finished: readonly PaperclipFinishedRun[];
-  readonly issues: readonly PaperclipIssue[];
-  readonly agentNames: ReadonlyMap<string, string>;
-}
+type Outcome = Pick<AgentRun, 'state' | 'detail'> & Partial<AgentRun>;
 
-export interface PaperclipRunContext {
-  readonly webUrl: string | null;
-  readonly now: Date;
-}
-
-type Outcome = Pick<AgentRun, 'state' | 'detail'>;
-
-const WAITING_PHASES = new Set(['waiting_for_answer', 'waiting_for_access']);
-const CLOSED_ISSUES = new Set(['done', 'cancelled']);
-const FAILURE_CARDS = new Set(['failed_run', 'agent_error_alert', 'recovery_action']);
-
-const FINISHED: Readonly<Record<string, { state: AgentRunState; note: string | null }>> = {
-  succeeded: { state: 'done', note: null },
-  cancelled: { state: 'done', note: 'Zrušené' },
-  interrupted: { state: 'done', note: 'Prerušené' },
-  failed: { state: 'failed', note: null },
-  timed_out: { state: 'failed', note: 'Vypršal čas' },
-  scheduled_retry: { state: 'working', note: 'Čaká na ďalší pokus' },
-};
-
-export const finishedStateOf = (status: string): AgentRunState | null =>
-  FINISHED[status]?.state ?? null;
-
-const describe = (...parts: readonly (string | null | undefined)[]): string | null => {
-  const present = parts.filter((part) => part !== null && part !== undefined && part !== '');
-  return present.length === 0 ? null : present.join(' - ');
-};
-
-const webLink = (path: string | null | undefined, webUrl: string | null): string | null => {
-  if (webUrl === null || path === null || path === undefined || !path.startsWith('/')) {
-    return null;
-  }
-  if (!URL.canParse(path, webUrl)) {
-    return null;
-  }
-  const url = new URL(path, webUrl);
-  return url.origin === new URL(webUrl).origin ? url.toString() : null;
-};
-
-const cardState = ({ sourceKind }: PaperclipCard): AgentRunState =>
-  FAILURE_CARDS.has(sourceKind) ? 'failed' : 'needsMe';
-
-const liveState = ({ execution }: PaperclipLiveRun): AgentRunState => {
-  if (WAITING_PHASES.has(execution?.phase ?? '')) {
-    return 'needsMe';
-  }
-  return execution?.recoveryOwner === 'board' ? 'failed' : 'working';
-};
-
-const leadCards = (cards: readonly PaperclipCard[]): PaperclipCard[] => {
-  const ids = new Set(cards.map((card) => card.id));
-  return cards.filter(({ id, obligationKey, obligationLeadId }) => {
-    if (!obligationKey || !obligationLeadId || !ids.has(obligationLeadId)) {
-      return true;
-    }
-    return id === obligationLeadId;
-  });
+const NOTES: Readonly<Record<string, string>> = {
+  timed_out: 'Vypršal čas',
+  scheduled_retry: 'Čaká na ďalší pokus',
 };
 
 const workKey = (run: { readonly agentId: string; readonly issueId?: string | null }): string =>
@@ -102,18 +38,18 @@ const newestPerWork = (runs: readonly PaperclipFinishedRun[]): PaperclipFinished
   });
 };
 
+const noteOf = (run: PaperclipFinishedRun): string | null =>
+  NOTES[run.status] ?? (run.status === 'failed' ? run.error : null);
+
 export const toPaperclipRuns = (
   activity: PaperclipActivity,
   context: PaperclipRunContext,
 ): AgentRun[] => {
   const { company, live, agentNames } = activity;
-  const cards = leadCards(activity.cards).filter((card) =>
-    isWithinWindow({ state: cardState(card), updatedAt: card.activityAt }, context.now),
-  );
-  const issueTitles = new Map(activity.issues.map((issue) => [issue.id, issue.title]));
-  const closedIssues = new Set(
-    activity.issues.filter(({ status }) => CLOSED_ISSUES.has(status ?? '')).map(({ id }) => id),
-  );
+  const cards = shownCards(activity.cards, context);
+  const issues = new Map(activity.issues.map((issue) => [issue.id, issue]));
+  const issueStatusOf = ({ issueId }: { readonly issueId?: string | null }) =>
+    issues.get(issueId ?? '')?.status;
   const covered = new Set(
     cards.flatMap((card) => [card.subject.id, card.relatedIssue?.id]).filter((id) => Boolean(id)),
   );
@@ -128,11 +64,10 @@ export const toPaperclipRuns = (
     source: 'paperclip',
     id: `${company.id}/run/${run.id}`,
     title: titleOf(
-      issueTitles.get(run.issueId ?? ''),
+      issues.get(run.issueId ?? '')?.title,
       run.issueId ? 'Úloha bez názvu' : 'Beh bez úlohy',
     ),
-    name: nameOf(issueTitles.get(run.issueId ?? '')),
-    ...outcome,
+    name: nameOf(issues.get(run.issueId ?? '')?.title),
     project: company.name,
     machine: null,
     url: webLink(
@@ -141,67 +76,54 @@ export const toPaperclipRuns = (
     ),
     updatedAt: toIso(updatedAt),
     work: paperclipWorkOf(company.id, run.issueId),
+    agent: agentNames.get(run.agentId) ?? null,
+    ...outcome,
   });
 
-  const reported = cards.map(
-    (card): AgentRun => ({
-      ...NO_RUN_FACTS,
-      source: 'paperclip',
-      id: `${company.id}/card/${card.id}`,
-      title: titleOf(card.subject.title, card.relatedIssue?.title),
-      name: nameOf(
-        card.relatedIssue?.title,
-        card.subject.kind === 'issue' ? card.subject.title : null,
-      ),
-      state: cardState(card),
-      detail: reasonOf(card),
-      project: company.name,
-      machine: null,
-      url: webLink(card.subject.href, context.webUrl),
-      updatedAt: toIso(card.activityAt),
-      work: paperclipWorkOf(company.id, issueIdOfCard(card)),
-    }),
-  );
-
   const running = live
-    .map((run) => ({ run, state: liveState(run) }))
+    .map((run) => ({ run, facts: liveFactsOf(run) }))
     .filter(
-      ({ run, state }) =>
-        state === 'working' || (!covered.has(run.id) && !covered.has(run.issueId)),
+      ({ run, facts }) =>
+        facts.state === 'working' || (!covered.has(run.id) && !covered.has(run.issueId)),
     )
-    .map(({ run, state }) =>
+    .map(({ run, facts }) =>
       toRun(
         run,
         {
-          state,
-          detail: describe(
-            run.agentName ?? agentNames.get(run.agentId),
-            run.status === 'queued' ? 'V poradí' : null,
-          ),
+          ...facts,
+          agent: run.agentName ?? agentNames.get(run.agentId) ?? null,
         },
         run.lastEventAt ?? run.lastOutputAt ?? run.startedAt ?? run.createdAt,
       ),
     );
 
-  const isShown = (run: PaperclipFinishedRun, state: AgentRunState): boolean => {
+  const isShown = (run: PaperclipFinishedRun, state: AgentRun['state']): boolean => {
     const updatedAt = finishedAt(run);
     if (state !== 'failed') {
       return isWithinWindow({ state: 'done', updatedAt }, context.now);
     }
-    const isResolved = covered.has(run.id) || closedIssues.has(run.issueId ?? '');
+    const isResolved = covered.has(run.id) || isClosedIssue(issueStatusOf(run));
     return !isResolved && isWithinWindow({ state, updatedAt }, context.now);
   };
 
   const finished = newestPerWork(activity.finished)
     .filter((run) => !LIVE_STATUSES.has(run.status) && !liveWork.has(workKey(run)))
     .flatMap((run) => {
-      const outcome = FINISHED[run.status];
-      if (outcome === undefined || !isShown(run, outcome.state)) {
+      const issueStatus = issueStatusOf(run);
+      const reached = finishedStateOf(run.status);
+      const isAbandoned = reached === 'working' && isClosedIssue(issueStatus);
+      const state = isAbandoned ? 'done' : reached;
+      if (state === null || !isShown(run, state)) {
         return [];
       }
-      const detail = describe(agentNames.get(run.agentId), outcome.note);
-      return [toRun(run, { state: outcome.state, detail }, finishedAt(run))];
+      const outcome: Outcome = {
+        state,
+        detail: isAbandoned ? null : noteOf(run),
+        startedAt: run.startedAt ? toIso(run.startedAt) : null,
+        ending: state === 'done' ? endingOf(issueStatus, run.status) : null,
+      };
+      return [toRun(run, outcome, finishedAt(run))];
     });
 
-  return [...reported, ...running, ...finished];
+  return [...cards.map((card) => toCardRun(card, activity, context)), ...running, ...finished];
 };
