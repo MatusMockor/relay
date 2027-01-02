@@ -1,4 +1,4 @@
-import type { AgentRun } from '@relay/shared/domain';
+import { type AgentRun, NO_RUN_FACTS } from '@relay/shared/domain';
 import { isWithinWindow } from '../core/shown-window';
 import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
@@ -45,6 +45,7 @@ const toRun = (
   const url = hermesUrl(context.baseUrl, '/');
   url.hash = `/${encodeURIComponent(session.id)}?${new URLSearchParams({ profile: context.profile }).toString()}`;
   return {
+    ...NO_RUN_FACTS,
     source: 'hermes',
     id: `${context.profile}/${session.id}`,
     title: titleOf(session.title, ownPreview(session.preview)),

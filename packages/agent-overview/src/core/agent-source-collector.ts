@@ -38,11 +38,12 @@ export class AgentSourceCollector {
   }
 
   private success(source: AgentSourceKind, reading: AgentSourceReading): AgentSourceSnapshot {
-    return { source, status: 'ok', ...reading, checkedAt: this.checkedAt() };
+    const { runs, detail, limited = false } = reading;
+    return { source, status: 'ok', runs, detail, limited, checkedAt: this.checkedAt() };
   }
 
   private failure(source: AgentSourceKind, error: unknown): AgentSourceSnapshot {
-    const failed = { source, runs: [], checkedAt: this.checkedAt() };
+    const failed = { source, runs: [], limited: false, checkedAt: this.checkedAt() };
     if (error instanceof AgentSourceError) {
       return { ...failed, status: error.status, detail: error.message };
     }

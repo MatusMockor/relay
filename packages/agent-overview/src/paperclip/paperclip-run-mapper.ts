@@ -1,4 +1,4 @@
-import type { AgentRun, AgentRunState } from '@relay/shared/domain';
+import { type AgentRun, type AgentRunState, NO_RUN_FACTS } from '@relay/shared/domain';
 import { isWithinWindow } from '../core/shown-window';
 import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
@@ -124,6 +124,7 @@ export const toPaperclipRuns = (
     outcome: Outcome,
     updatedAt: string,
   ): AgentRun => ({
+    ...NO_RUN_FACTS,
     source: 'paperclip',
     id: `${company.id}/run/${run.id}`,
     title: titleOf(
@@ -143,6 +144,7 @@ export const toPaperclipRuns = (
 
   const reported = cards.map(
     (card): AgentRun => ({
+      ...NO_RUN_FACTS,
       source: 'paperclip',
       id: `${company.id}/card/${card.id}`,
       title: titleOf(card.subject.title, card.relatedIssue?.title),

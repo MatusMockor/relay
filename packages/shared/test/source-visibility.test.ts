@@ -30,6 +30,7 @@ describe('source visibility', () => {
       ...stored,
       hiddenSources: [],
       discord: { shortcuts: [], notifications: false },
+      agentNotifications: { waiting: true, failed: true, done: false, muted: [] },
     });
   });
 
@@ -41,6 +42,7 @@ describe('source visibility', () => {
       ...stored,
       hiddenSources: [],
       discord,
+      agentNotifications: { waiting: true, failed: true, done: false, muted: [] },
     });
   });
 
