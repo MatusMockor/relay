@@ -79,14 +79,16 @@ describe('searching older Paperclip tasks', () => {
   });
 
   it('keeps the results of other companies when one refuses', async () => {
+    const issue = world.board.addIssue();
     world.stub.companies = [
-      { id: world.board.addIssue().companyId, name: 'Acme Demo', status: 'active' },
+      { id: issue.companyId, name: 'Acme Demo', status: 'active' },
       { id: OTHER_COMPANY, name: 'Druhá', status: 'active' },
     ];
-    world.board.searchesLeft = 1;
+    world.board.searchedTooOften.add(OTHER_COMPANY);
     const { hits, complete } = await search('prehľad');
     expect(complete).toBe(false);
-    expect(hits.length).toBeLessThanOrEqual(1);
+    expect(hits).toMatchObject([{ ref: refOf(issue) }]);
+    world.board.searchedTooOften.add(issue.companyId);
     await expect(search('prehľad')).rejects.toMatchObject({
       status: 'offline',
       message: 'Paperclip má teraz priveľa požiadaviek. Skús to o chvíľu.',

@@ -85,8 +85,8 @@ describe('facts about an opened Paperclip task', () => {
     expect(await roles()).toEqual(['Vývoj', 'Kontrola textov']);
     world.board.agents = [
       { id: ROBIN_ID, name: 'Robin', status: 'idle', role: 'general' },
-      { id: ALEX_ID, name: 'Alex', status: 'idle', role: 'translator' },
+      { id: ALEX_ID, name: 'Alex', status: 'idle', role: 'toString' },
     ];
-    expect(await roles()).toEqual([null, 'translator']);
+    expect(await roles()).toEqual([null, 'toString']);
   });
 });

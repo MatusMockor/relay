@@ -56,8 +56,10 @@ export const shownCards = (
   cards: readonly PaperclipCard[],
   { now }: PaperclipRunContext,
 ): PaperclipCard[] =>
-  leadCards(cards).filter((card) =>
-    isWithinWindow({ state: cardState(card), updatedAt: card.activityAt }, now),
+  leadCards(
+    cards.filter((card) =>
+      isWithinWindow({ state: cardState(card), updatedAt: card.activityAt }, now),
+    ),
   );
 
 export const toCardRun = (
