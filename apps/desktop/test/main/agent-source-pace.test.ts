@@ -155,6 +155,17 @@ describe('the pace of reading a source', () => {
     expect(source.reads).toBe(13);
   });
 
+  it('keeps one connection while the list is open and closes it after the list', async () => {
+    isVisible = true;
+    await poller.refresh();
+    await time.advance(4 * VISIBLE_REFRESH_MS);
+    expect([source.reads, source.releases]).toEqual([5, 0]);
+
+    isVisible = false;
+    poller.reschedule();
+    expect(source.releases).toBe(1);
+  });
+
   it('closes what it kept open and reads nothing more once it is stopped', async () => {
     source.state = 'working';
     await poller.refresh();

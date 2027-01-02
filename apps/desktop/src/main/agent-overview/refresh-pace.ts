@@ -35,7 +35,11 @@ const fullAfter = (delayMs: number): NextReading => ({
 
 export const nextReading = (facts: PaceFacts): NextReading => {
   if (facts.isVisible) {
-    return fullAfter(backedOff(VISIBLE_REFRESH_MS, facts.failures, VISIBLE_BACKOFF_LIMIT_MS));
+    return {
+      kind: 'full',
+      delayMs: backedOff(VISIBLE_REFRESH_MS, facts.failures, VISIBLE_BACKOFF_LIMIT_MS),
+      keepsConnection: facts.failures === 0,
+    };
   }
   if (facts.failures > 0) {
     return fullAfter(backedOff(BACKGROUND_REFRESH_MS, facts.failures, BACKGROUND_BACKOFF_LIMIT_MS));
