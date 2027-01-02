@@ -84,9 +84,7 @@ export const createAgentOverview = (input: AgentOverviewInput): AgentOverviewMod
     deviceSettings: input.deviceSettings,
     transport,
     hermesSession,
-    refreshOverview: (source) => {
-      void overview.refreshSource(source);
-    },
+    overview,
     signInRefused: (source) => {
       overview.refuseSignIn(source);
     },
