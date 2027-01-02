@@ -64,7 +64,8 @@ export const useFeedTravel = (options: FeedTravelOptions): FeedReturn | null => 
       return;
     }
     const isStillThere = landed.current !== null && places.isNear(landed.current);
-    setRead((known) => (known !== null && isStillThere ? known : places.current()));
+    const here = places.current();
+    setRead((known) => (known !== null && isStillThere ? known : here));
     if (row.kind === 'item' && row.assignment) {
       toggles.show(assignmentToggleOf(jump.entryId));
     }

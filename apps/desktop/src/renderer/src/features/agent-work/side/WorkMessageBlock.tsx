@@ -20,8 +20,8 @@ export function WorkMessageBlock({ title, message, onOpen }: WorkMessageBlockPro
   const moment = at === null ? null : dayAndTime(at, now);
   return (
     <section className="aw-more aw-over" aria-labelledby={titleId}>
-      <h3 id={titleId}>
-        {title}
+      <h3>
+        <span id={titleId}>{title}</span>
         <span className="aw-over-at">{streaming ? WRITING_TEXT : moment}</span>
       </h3>
       <button type="button" aria-describedby={titleId} onClick={onOpen}>
