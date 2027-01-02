@@ -1,6 +1,6 @@
 import { AGENT_ID, COMPANY_ID } from '@relay/agent-overview/testing';
 import { assertNoWrites } from '../agent-work/expect-writes';
-import { main } from '../agent-work/work-view';
+import { main, WORK, workButton } from '../agent-work/work-view';
 import {
   agentComment,
   deskDocument,
@@ -10,7 +10,7 @@ import {
 } from '../agents/paperclip/paperclip-issue';
 import { closeLayers } from '../app/layers';
 import { SOURCES } from '../app/names';
-import { openSearch, searchPlace } from '../app/search';
+import { openSearch } from '../app/search';
 import { takeThemed } from '../capture/themed-shots';
 import { openRow, taskCalled } from './farm-acts';
 import type { FarmContext } from './farm-context';
@@ -109,6 +109,7 @@ const showWork = async (context: FarmContext): Promise<void> => {
   await takeThemed(context, 'showcase series');
   await button(main(page), FARM.endSeries).click();
   await openRow(page, SOURCES.paperclip, WAITING.prices);
+  await workButton(page, WORK.approve).click({ trial: true });
   await takeThemed(context, 'showcase task');
 };
 
@@ -116,7 +117,6 @@ const showSearch = async (context: FarmContext): Promise<void> => {
   const { page } = context;
   await showNext(page);
   await openSearch(page, OLDER.query);
-  await searchPlace(page, 'Agenti', false).click();
   const dialog = page.getByRole('dialog', { name: /^Hľadať/ });
   await dialog.getByRole('option').filter({ hasText: FARM.older }).click();
   await dialog.getByRole('option').filter({ hasText: OLDER.task }).waitFor();
