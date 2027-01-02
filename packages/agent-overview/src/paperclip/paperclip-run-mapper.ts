@@ -3,6 +3,7 @@ import { isWithinWindow } from '../core/shown-window';
 import { nameOf, titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import type { PaperclipActivity, PaperclipRunContext } from './paperclip-activity';
+import { codeOf } from './paperclip-code';
 import { shownCards, toCardRun } from './paperclip-card-run';
 import { endingOf, finishedStateOf, isClosedIssue } from './paperclip-endings';
 import { liveFactsOf } from './paperclip-live-facts';
@@ -68,6 +69,7 @@ export const toPaperclipRuns = (
       run.issueId ? 'Úloha bez názvu' : 'Beh bez úlohy',
     ),
     name: nameOf(issues.get(run.issueId ?? '')?.title),
+    code: codeOf(issues.get(run.issueId ?? '')?.identifier),
     project: company.name,
     machine: null,
     url: webLink(

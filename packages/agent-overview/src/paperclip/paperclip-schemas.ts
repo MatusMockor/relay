@@ -97,6 +97,7 @@ export const PaperclipCardSchema = z.object({
     kind: z.string().nullish(),
     id: z.string().nullish(),
     title: z.string().nullish(),
+    identifier: OptionalTextSchema,
     href: z.string().nullish(),
     metadata: CardMetadataSchema,
   }),
@@ -104,6 +105,7 @@ export const PaperclipCardSchema = z.object({
     .object({
       id: z.string().nullish(),
       title: z.string().nullish(),
+      identifier: OptionalTextSchema,
       metadata: CardMetadataSchema,
     })
     .nullish(),

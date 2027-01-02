@@ -4,6 +4,7 @@ import { nameOf, titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import type { PaperclipActivity, PaperclipRunContext } from './paperclip-activity';
 import { isUrgent, needOf } from './paperclip-card-need';
+import { codeOf } from './paperclip-code';
 import { reasonOf } from './paperclip-reasons';
 import type { PaperclipCard } from './paperclip-schemas';
 import { webLink } from './paperclip-web-link';
@@ -68,6 +69,7 @@ export const toCardRun = (
   { webUrl, now }: PaperclipRunContext,
 ): AgentRun => {
   const { company } = activity;
+  const issueId = issueIdOfCard(card);
   const state = cardState(card);
   const isWaiting = state === 'needsMe';
   return {
@@ -79,13 +81,18 @@ export const toCardRun = (
       card.relatedIssue?.title,
       card.subject.kind === 'issue' ? card.subject.title : null,
     ),
+    code: codeOf(
+      card.subject.identifier ??
+        card.relatedIssue?.identifier ??
+        activity.issues.find(({ id }) => id === issueId)?.identifier,
+    ),
     state,
     detail: card.detail?.failureReasonExcerpt ?? reasonOf(card),
     project: company.name,
     machine: null,
     url: webLink(card.subject.href, webUrl),
     updatedAt: toIso(card.activityAt),
-    work: paperclipWorkOf(company.id, issueIdOfCard(card)),
+    work: paperclipWorkOf(company.id, issueId),
     agent: agentOf(card, activity),
     need: isWaiting ? needOf(card) : null,
     urgent: isWaiting && isUrgent(card, now),
