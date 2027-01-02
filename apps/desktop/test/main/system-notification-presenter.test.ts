@@ -1,10 +1,11 @@
 import {
+  type AgentSourceKind,
   chatConversationId,
   slackConnectionId,
   type ThreadId,
   ThreadIdSchema,
 } from '@relay/shared/domain';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   type NotificationFactory,
   type ShownNotification,
@@ -136,8 +137,67 @@ describe('SystemNotificationPresenter', () => {
       (request) => activity.push(request),
     );
     const agentRun = { run: 't3:stroj/vlakno', work: null };
-    presenter.show({ title: 'T3 Code: Zlyhalo', body: 'Oprava', threadId: null, agentRun });
+    presenter.show({ title: 'T3 Code · Zlyhalo', body: 'Web', threadId: null, agentRun });
     center.created[0]?.click();
     expect(activity).toEqual(['focus', agentRun]);
+  });
+
+  describe('of a source that was removed', () => {
+    const agentRun = { run: 'hermes:work/1', work: null };
+    let center: OsNotificationCenter;
+    let activity: unknown[];
+    let presenter: SystemNotificationPresenter;
+
+    const show = (...agentSources: AgentSourceKind[]) => {
+      presenter.show({ title: 'Agenti', body: '', threadId: null, agentRun, agentSources });
+      return center.created.at(-1);
+    };
+
+    beforeEach(() => {
+      center = new OsNotificationCenter();
+      activity = [];
+      presenter = new SystemNotificationPresenter(
+        center,
+        () => activity.push('focus'),
+        () => undefined,
+        () => undefined,
+        (request) => activity.push(request),
+      );
+    });
+
+    it('closes its notifications and a late click opens nothing of the new server', () => {
+      const old = show('hermes');
+      presenter.withdraw('hermes');
+      expect(old?.closed).toBe(true);
+
+      const fresh = show('hermes');
+      old?.click();
+      expect(activity).toEqual(['focus']);
+      fresh?.click();
+      expect(activity).toEqual(['focus', 'focus', agentRun]);
+    });
+
+    it('opens nothing also from a notification the system already put away', () => {
+      const old = show('hermes');
+      old?.close();
+      presenter.withdraw('hermes');
+      old?.click();
+      expect(activity).toEqual(['focus']);
+    });
+
+    it('keeps the others and a joint one until its last source is gone', () => {
+      presenter.show({ title: 'Jana', body: 'Ahoj', threadId: null });
+      const joint = show('hermes', 'paperclip');
+      const other = show('paperclip');
+      presenter.withdraw('hermes');
+      expect(center.created.map(({ closed }) => closed)).toEqual([false, false, false]);
+
+      presenter.withdraw('paperclip');
+      expect([center.created[0]?.closed, joint?.closed, other?.closed]).toEqual([
+        false,
+        true,
+        true,
+      ]);
+    });
   });
 });

@@ -52,14 +52,14 @@ export const AgentRunSchema = z.object({
   startedAt: IsoDateTimeSchema.nullable().default(null),
   attempt: z.number().int().positive().nullable().default(null),
   ending: AgentRunEndingSchema.nullable().default(null),
-  name: z.string().max(2_000).nullable().default(null),
   code: z.string().max(200).nullable().default(null),
+  event: z.string().max(600).nullable().default(null),
 });
 export type AgentRun = z.infer<typeof AgentRunSchema>;
 
 export const NO_RUN_FACTS: Pick<
   AgentRun,
-  'agent' | 'need' | 'urgent' | 'quiet' | 'startedAt' | 'attempt' | 'ending' | 'name' | 'code'
+  'agent' | 'need' | 'urgent' | 'quiet' | 'startedAt' | 'attempt' | 'ending' | 'code' | 'event'
 > = {
   agent: null,
   need: null,
@@ -68,8 +68,8 @@ export const NO_RUN_FACTS: Pick<
   startedAt: null,
   attempt: null,
   ending: null,
-  name: null,
   code: null,
+  event: null,
 };
 
 export const agentRunKeyOf = ({ source, id }: Pick<AgentRun, 'source' | 'id'>): string =>

@@ -40,15 +40,20 @@ const COUNTED: readonly (readonly [AgentRunState, (count: number) => string])[] 
   ['done', () => 'hotové'],
 ];
 
+const placeOf = ({ code, project, machine }: AgentRun): string =>
+  [code, project ?? machine].filter((part) => part !== null).join(' · ');
+
 const single = (run: AgentRun): MailNotification => ({
   title: `${SOURCE_NAME[run.source]} · ${kindOf(run)}`,
-  body: run.name ?? run.project ?? run.machine ?? '',
+  body: placeOf(run),
   threadId: null,
   agentRun: { run: agentRunKeyOf(run), work: run.work },
+  agentSources: [run.source],
 });
 
 const joined = (runs: readonly AgentRun[]): MailNotification => {
-  const [source, ...others] = new Set(runs.map((run) => run.source));
+  const sources = [...new Set(runs.map((run) => run.source))];
+  const [source, ...others] = sources;
   const counts = COUNTED.flatMap(([state, words]) => {
     const count = runs.filter((run) => run.state === state).length;
     return count === 0 ? [] : [`${String(count)} ${words(count)}`];
@@ -58,6 +63,7 @@ const joined = (runs: readonly AgentRun[]): MailNotification => {
     body: counts.join(', '),
     threadId: null,
     agentRun: { run: null, work: null },
+    agentSources: sources,
   };
 };
 

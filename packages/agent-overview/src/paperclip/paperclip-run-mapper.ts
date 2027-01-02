@@ -1,6 +1,7 @@
 import { type AgentRun, NO_RUN_FACTS } from '@relay/shared/domain';
 import { isWithinWindow } from '../core/shown-window';
-import { nameOf, titleOf } from '../core/text';
+import { runEventOf } from '../core/run-event';
+import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import type { PaperclipActivity, PaperclipRunContext } from './paperclip-activity';
 import { codeOf } from './paperclip-code';
@@ -68,7 +69,6 @@ export const toPaperclipRuns = (
       issues.get(run.issueId ?? '')?.title,
       run.issueId ? 'Úloha bez názvu' : 'Beh bez úlohy',
     ),
-    name: nameOf(issues.get(run.issueId ?? '')?.title),
     code: codeOf(issues.get(run.issueId ?? '')?.identifier),
     project: company.name,
     machine: null,
@@ -79,6 +79,7 @@ export const toPaperclipRuns = (
     updatedAt: toIso(updatedAt),
     work: paperclipWorkOf(company.id, run.issueId),
     agent: agentNames.get(run.agentId) ?? null,
+    event: outcome.state === 'failed' ? runEventOf('run', run.id) : null,
     ...outcome,
   });
 

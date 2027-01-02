@@ -1,8 +1,9 @@
 import { type AgentRun, type AgentRunState, NO_RUN_FACTS } from '@relay/shared/domain';
 import { isWithinWindow } from '../core/shown-window';
-import { nameOf, titleOf } from '../core/text';
+import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import type { PaperclipActivity, PaperclipRunContext } from './paperclip-activity';
+import { eventOfCard } from './paperclip-card-event';
 import { isUrgent, needOf } from './paperclip-card-need';
 import { codeOf } from './paperclip-code';
 import { reasonOf } from './paperclip-reasons';
@@ -77,15 +78,12 @@ export const toCardRun = (
     source: 'paperclip',
     id: `${company.id}/card/${card.id}`,
     title: cardTitle(card),
-    name: nameOf(
-      card.relatedIssue?.title,
-      card.subject.kind === 'issue' ? card.subject.title : null,
-    ),
     code: codeOf(
       card.subject.identifier ??
         card.relatedIssue?.identifier ??
         activity.issues.find(({ id }) => id === issueId)?.identifier,
     ),
+    event: eventOfCard(card),
     state,
     detail: card.detail?.failureReasonExcerpt ?? reasonOf(card),
     project: company.name,

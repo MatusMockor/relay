@@ -1,9 +1,10 @@
-import { type AgentRun, type AgentRunNeed, NO_RUN_FACTS } from '@relay/shared/domain';
+import { type AgentRun, NO_RUN_FACTS } from '@relay/shared/domain';
 import { isWithinWindow } from '../core/shown-window';
+import { runEventOf } from '../core/run-event';
 import { titleOf } from '../core/text';
 import { toIso } from '../core/timestamp';
 import type { HermesConversation } from './hermes-conversations';
-import { UNKNOWN_NEED } from './hermes-needs';
+import { type HermesAsked, UNKNOWN_ASK } from './hermes-needs';
 import { hermesUrl } from './hermes-url';
 import { IDLE, type TurnEnding } from './turn-ending';
 import { ownPreview } from './work/own-message';
@@ -15,11 +16,12 @@ export interface HermesRunContext {
   readonly profileName: string;
   readonly baseUrl: string;
   readonly now: Date;
-  readonly needs: ReadonlyMap<string, AgentRunNeed>;
+  readonly needs: ReadonlyMap<string, HermesAsked>;
   readonly endings: ReadonlyMap<string, TurnEnding>;
 }
 
-type Outcome = Pick<AgentRun, 'state' | 'detail'> & Partial<Pick<AgentRun, 'need' | 'ending'>>;
+type Outcome = Pick<AgentRun, 'state' | 'detail'> &
+  Partial<Pick<AgentRun, 'need' | 'event' | 'ending'>>;
 
 const outcomeOf = (
   { session, status }: HermesConversation,
@@ -29,7 +31,7 @@ const outcomeOf = (
     return {
       state: 'needsMe',
       detail: 'Čaká na odpoveď alebo schválenie',
-      need: needs.get(session.id) ?? UNKNOWN_NEED,
+      ...(needs.get(session.id) ?? UNKNOWN_ASK),
     };
   }
   if (status !== 'idle') {
@@ -37,7 +39,7 @@ const outcomeOf = (
   }
   const ending = endings.get(session.id) ?? IDLE;
   return ending.state === 'failed'
-    ? { state: 'failed', detail: ending.reason }
+    ? { state: 'failed', detail: ending.reason, event: runEventOf('turn', ending.at) }
     : { state: 'done', detail: null, ending: ending.ending };
 };
 

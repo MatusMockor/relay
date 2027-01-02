@@ -11,7 +11,8 @@ import {
 } from '@relay/shared/domain';
 import type { NotificationPresenter } from '../new-mail-notifier';
 import { agentNotification } from './agent-notification-copy';
-import { RunNews, workIdentityOf } from './run-news';
+import { RunNews } from './run-news';
+import { workIdentityOf } from './work-reading';
 
 export const JOIN_MS = 3_000;
 
@@ -25,6 +26,7 @@ export interface AgentNotifierDeps {
   readonly settings: () => Promise<AgentNotificationSettings>;
   readonly isRead: (run: AgentRun) => boolean;
   readonly presenter: NotificationPresenter;
+  readonly withdraw: (source: AgentSourceKind) => void;
   readonly timers: Timers;
   readonly logger: Logger;
 }
@@ -89,6 +91,7 @@ export class AgentNotifier {
 
   private forget(source: AgentSourceKind): void {
     this.news.forget(source);
+    this.deps.withdraw(source);
     [...this.pending]
       .filter(([, run]) => run.source === source)
       .forEach(([identity]) => {
@@ -106,12 +109,17 @@ export class AgentNotifier {
   }
 
   private async show(): Promise<void> {
-    const waiting = [...this.pending.values()];
-    this.pending.clear();
     const settings = await this.deps.settings();
     if (this.unsubscribe === null) {
       return;
     }
+    const waiting = [...this.pending.values()];
+    this.pending.clear();
+    waiting
+      .filter((run) => !this.news.isStill(run))
+      .forEach((run) => {
+        this.news.unhear(run);
+      });
     const [first, ...others] = waiting.filter(
       (run) => this.news.isStill(run) && isWanted(settings, run) && !this.deps.isRead(run),
     );

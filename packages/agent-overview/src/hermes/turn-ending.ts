@@ -7,6 +7,7 @@ const TYPED_MESSAGES = new Set(['failed_turn', REFUSED_MESSAGE, 'skill_invocatio
 
 export interface TurnRow {
   readonly role: string;
+  readonly timestamp?: number | null | undefined;
   readonly display_kind?: string | null | undefined;
   readonly display_metadata?:
     | {
@@ -19,7 +20,7 @@ export interface TurnRow {
 }
 
 export type TurnEnding =
-  | { readonly state: 'failed'; readonly reason: string | null }
+  | { readonly state: 'failed'; readonly reason: string | null; readonly at?: number | null }
   | { readonly state: 'done'; readonly ending: Extract<AgentRunEnding, 'interrupted' | 'idle'> };
 
 export const IDLE: TurnEnding = { state: 'done', ending: 'idle' };
@@ -42,7 +43,8 @@ export const turnEndingOf = (rows: readonly TurnRow[]): TurnEnding => {
   }
   const { role, display_kind: kind, display_metadata: metadata } = last;
   if (isFailedTurn(last)) {
-    return { state: 'failed', reason: metadata?.error?.trim().slice(0, REASON_LIMIT) || null };
+    const reason = metadata?.error?.trim().slice(0, REASON_LIMIT) || null;
+    return { state: 'failed', reason, at: last.timestamp ?? null };
   }
   const isCut = kind === 'failed_turn' || role === 'tool' || metadata?.interrupted === true;
   return isCut ? INTERRUPTED : IDLE;
