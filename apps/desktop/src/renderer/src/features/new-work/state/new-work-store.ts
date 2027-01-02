@@ -113,11 +113,25 @@ export const repeatAttempt = (): void => {
   useNewWorkStore.setState({ phase: { kind: 'sending', again: true } });
 };
 
+const recipientOf = ({ attempt, asked }: NewWorkState): AskedRecipient | null => {
+  if (attempt === null || attempt.source === 't3') {
+    return asked;
+  }
+  const { source, sourceKey } = attempt;
+  return source === 'hermes'
+    ? { source, sourceKey, profile: attempt.profile }
+    : { source, sourceKey, companyId: attempt.companyId, agentId: attempt.agentId };
+};
+
 export const failAttempt = (
   message: string,
   reason: LauncherFailure['reason'] | null = null,
 ): void => {
-  useNewWorkStore.setState({ attempt: null, phase: { kind: 'failed', message, reason } });
+  useNewWorkStore.setState({
+    asked: recipientOf(newWork()),
+    attempt: null,
+    phase: { kind: 'failed', message, reason },
+  });
 };
 
 export const dismissFailure = (): void => {
@@ -138,18 +152,9 @@ export const showCheck = (check: WorkCheck): void => {
 };
 
 export const finishWriting = (): void => {
-  const { asked } = newWork();
-  useNewWorkStore.setState({ ...emptyDraft(), asked, files: [], phase: IDLE });
-};
-
-const recipientOf = ({ attempt, asked }: NewWorkState): AskedRecipient | null => {
-  if (attempt === null || attempt.source === 't3') {
-    return asked;
-  }
-  const { source, sourceKey } = attempt;
-  return source === 'hermes'
-    ? { source, sourceKey, profile: attempt.profile }
-    : { source, sourceKey, companyId: attempt.companyId, agentId: attempt.agentId };
+  const { asked, attempt, files } = newWork();
+  const unsent = attempt?.source === 't3' ? files : [];
+  useNewWorkStore.setState({ ...emptyDraft(), asked, files: unsent, phase: IDLE });
 };
 
 export const startAnew = (): void => {
