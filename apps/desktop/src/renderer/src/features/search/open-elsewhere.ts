@@ -5,7 +5,8 @@ import { runKeyOf } from '../agents/run-key';
 import { type T3Thread, t3RunId } from '../agents/t3-thread';
 import { openDiscordShortcut } from '../discord-web/discord-pick';
 import { runBackGuards } from '../mail/back-guards';
-import { selectFolder } from '../mail/navigation';
+import { openAgentWork, selectFolder } from '../mail/navigation';
+import type { WorkMatch } from './agents/work-matches';
 import type { DiscordHit } from './discord/discord-matches';
 import { rememberSearch } from './recent-searches';
 import { closeSearchPalette } from './search-actions';
@@ -27,8 +28,7 @@ const goInside = (run: () => void): void => {
   run();
 };
 
-export const openRunResult = (run: AgentRun, query: string, { openRun }: RunOpeners): void => {
-  leaveSearch(query);
+const openFoundRun = (run: AgentRun, { openRun }: RunOpeners): void => {
   if (run.work !== null) {
     goInside(() => {
       openRun(run);
@@ -42,6 +42,17 @@ export const openRunResult = (run: AgentRun, query: string, { openRun }: RunOpen
   goInside(() => {
     selectFolder(agentsFolder(run.source));
     setUi({ agentRunKey: runKeyOf(run) });
+  });
+};
+
+export const openWorkMatch = (match: WorkMatch, query: string, openers: RunOpeners): void => {
+  leaveSearch(query);
+  if (match.kind === 'run') {
+    openFoundRun(match.run, openers);
+    return;
+  }
+  goInside(() => {
+    openAgentWork(match.hit.ref);
   });
 };
 

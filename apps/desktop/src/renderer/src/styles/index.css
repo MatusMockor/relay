@@ -43,9 +43,11 @@
 @import './agents.css';
 @import './agent-work.css';
 @import './agent-work-requests.css';
+@import './agent-work-series.css';
 @import './agent-work-side.css';
 @import './next.css';
 @import './next-preview.css';
+@import './agent-rows.css';
 @import './side-narrow.css';
 @import './palette.css';
 @import './search-palette.css';

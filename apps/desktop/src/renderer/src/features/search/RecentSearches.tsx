@@ -16,6 +16,7 @@ const CHAT_HINT = 'Hľadaj podľa autora alebo textu správy. Staršie správy n
 
 const HINTS: Readonly<Record<SearchPlace['kind'], string>> = {
   everything: 'Hľadaj podľa mena, názvu alebo textu. Prehľadám všetky pripojené zdroje naraz.',
+  agents: 'Hľadaj podľa názvu, kódu, projektu, agenta alebo názvu otvoreného dokumentu či súboru.',
   mail: 'Hľadaj podľa odosielateľa, predmetu alebo textu. Staršiu poštu prehľadám aj na serveri.',
   workspace: CHAT_HINT,
   conversation: CHAT_HINT,

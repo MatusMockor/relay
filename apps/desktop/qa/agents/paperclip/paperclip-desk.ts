@@ -28,6 +28,7 @@ export class PaperclipDesk extends DeskState {
   status = 200;
   lostWrites: 'none' | 'undone' | 'done' | 'allButFiles' = 'none';
   writeDelayMs = 0;
+  readDelayMs = 0;
   private server: StubServer | null = null;
   private readonly routes: readonly DeskRoute[] = [
     ...paperclipReads(this),
@@ -47,6 +48,7 @@ export class PaperclipDesk extends DeskState {
 
   recover(): void {
     this.lostWrites = 'none';
+    this.readDelayMs = 0;
     this.status = 200;
   }
 
@@ -70,7 +72,9 @@ export class PaperclipDesk extends DeskState {
     }
     const { status, body } = this.answer(request);
     if (method === 'GET') {
-      sendJson(response, status, body);
+      setTimeout(() => {
+        sendJson(response, status, body);
+      }, this.readDelayMs);
       return;
     }
     if (this.lostWrites === 'done') {

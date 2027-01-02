@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { UnconfirmedWorkError } from '../src';
 import { ALEX_ID, ROBIN_ID } from './support/paperclip-board/paperclip-board';
@@ -140,5 +141,11 @@ describe('acting on a Paperclip task', () => {
     expect(await resolve('https://evil.test/ACM/issues/ACM-1')).toBeNull();
     expect(world.stub.requests).toHaveLength(asked);
     expect(await resolve('/ACM/issues/ACM-99')).toBeNull();
+    expect(await resolve('/OTH/issues/OTH-1')).toBeNull();
+    expect(await resolve(`/ACM/issues/${randomUUID()}`)).toBeNull();
+    const foreign = world.board.addIssue({ companyId: randomUUID(), identifier: 'OTH-1' });
+    expect(await resolve(`/issues/${foreign.id}`)).toBeNull();
+    const touching = /^GET \/api\/issues\/[^/]+$/;
+    expect(world.stub.requests.filter((request) => touching.test(request))).toEqual([]);
   });
 });

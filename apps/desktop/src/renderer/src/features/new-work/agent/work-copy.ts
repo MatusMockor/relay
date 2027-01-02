@@ -7,6 +7,12 @@ export const REPLACED = {
     `Zadanie išlo ešte do predošlého nastavenia zdroja ${name}. Tu sa už nedá skontrolovať ani poslať znova. Pozri sa naň priamo tam, alebo v Relay vráť pôvodné nastavenie.`,
 } as const;
 
+export const GONE: Readonly<Record<AgentWorkSourceKind, string>> = {
+  hermes: 'Profil, ktorému malo zadanie ísť, už v Hermese nie je. Vyber znova, komu má ísť.',
+  paperclip:
+    'Firma alebo agent, ktorému malo zadanie ísť, už v Paperclipe nie je. Vyber znova, komu má ísť.',
+};
+
 export const EXPIRED =
   'Od odoslania prešlo viac ako 6 dní. Relay už nevie zistiť, či úloha vznikla, a opakované odoslanie by mohlo vytvoriť druhú. Pozri sa do prehľadu. Úlohy hotové viac ako dva dni v ňom už nie sú, tie nájdeš len priamo v Paperclipe. Potom zadanie zahoď, alebo ho zadaj ako novú úlohu.';
 

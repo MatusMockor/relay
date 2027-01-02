@@ -9,7 +9,7 @@ export interface AgentStatus {
 }
 
 const ATTENTION: Readonly<Record<AgentAttention, AgentStatus>> = {
-  needsMe: { tone: 'warn', short: 'Čaká', full: 'Čaká na teba' },
+  needsMe: { tone: 'warn', short: 'Čaká na teba', full: 'Čaká na teba' },
   failed: { tone: 'bad', short: 'Zlyhalo', full: 'Úloha zlyhala' },
   working: { tone: 'busy', short: 'Pracuje', full: 'Pracuje' },
 };

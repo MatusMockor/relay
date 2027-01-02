@@ -1,5 +1,4 @@
 import type { PaperclipWorkRef } from '@relay/shared/domain';
-import { AgentWorkError } from '../../work/agent-work-error';
 import { refOfIssue } from './paperclip-task';
 import type { PaperclipWorkReads } from './paperclip-work-reads';
 
@@ -24,20 +23,33 @@ const referenceOf = (path: string): string | null => {
   return IDENTIFIER.test(identifier) ? identifier : null;
 };
 
+const byIdentifier = async (
+  identifier: string,
+  reads: PaperclipWorkReads,
+): Promise<PaperclipWorkRef | null> => {
+  const prefix = identifier.split('-')[0];
+  const company = (await reads.companies()).find(
+    ({ issuePrefix }) => issuePrefix?.toUpperCase() === prefix,
+  );
+  if (company === undefined) {
+    return null;
+  }
+  const { results } = await reads.search(company.id, identifier);
+  const issue = results.find((result) => result.issue?.identifier === identifier)?.issue;
+  return issue ? refOfIssue({ id: issue.id, companyId: company.id }) : null;
+};
+
 export const resolveTaskLink = async (
   path: string,
+  opened: PaperclipWorkRef,
   reads: PaperclipWorkReads,
 ): Promise<PaperclipWorkRef | null> => {
   const reference = referenceOf(path);
   if (reference === null) {
     return null;
   }
-  try {
-    return refOfIssue(await reads.issue(reference));
-  } catch (error) {
-    if (error instanceof AgentWorkError && error.reason === 'notFound') {
-      return null;
-    }
-    throw error;
+  if (UUID.test(reference)) {
+    return reference.toLowerCase() === opened.issueId.toLowerCase() ? opened : null;
   }
+  return byIdentifier(reference, reads);
 };

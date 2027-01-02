@@ -1,3 +1,4 @@
+import { interactionCard, reviewCard } from './desk-cards';
 import type { DeskAgent, DeskCompany, DeskIssue, DeskRun } from './paperclip-issue';
 
 export class DeskState {
@@ -33,41 +34,19 @@ export class DeskState {
   }
 
   cardsOf(companyId: string): unknown[] {
-    const prefix = this.company(companyId)?.issuePrefix ?? '';
-    const reviews = this.issuesOf(companyId)
+    const company = this.company(companyId);
+    if (company === undefined) {
+      return [];
+    }
+    const place = { company, agents: company.agents };
+    const issues = this.issuesOf(companyId);
+    const reviews = issues
       .filter(({ status, assigneeUserId }) => status === 'in_review' && assigneeUserId !== null)
-      .map((issue) => ({
-        id: `review:review:${issue.id}`,
-        sourceKind: 'review',
-        whyNow: 'Issue is in review and assigned to a user.',
-        subject: {
-          kind: 'issue',
-          id: issue.id,
-          title: issue.title,
-          identifier: issue.identifier,
-          href: `/${prefix}/issues/${issue.identifier}`,
-        },
-        relatedIssue: null,
-        activityAt: issue.updatedAt,
-      }));
-    const questions = this.issuesOf(companyId).flatMap((issue) =>
+      .map((issue) => reviewCard(place, issue));
+    const questions = issues.flatMap((issue) =>
       issue.interactions
         .filter(({ status }) => status === 'pending')
-        .map(({ id, kind, title }) => ({
-          id: `issue_thread_interaction:interaction:${id}`,
-          sourceKind: 'issue_thread_interaction',
-          whyNow: 'Issue interaction is pending a board/user response.',
-          subject: {
-            kind: 'interaction',
-            id,
-            title,
-            identifier: null,
-            href: `/${prefix}/issues/${issue.identifier}#interaction-${id}`,
-            metadata: { kind, issueId: issue.id },
-          },
-          relatedIssue: { id: issue.id, title: issue.title, identifier: issue.identifier },
-          activityAt: issue.updatedAt,
-        })),
+        .map((interaction) => interactionCard(place, issue, interaction)),
     );
     return [...this.cards, ...reviews, ...questions];
   }

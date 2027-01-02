@@ -4,6 +4,7 @@ import { type CSSProperties, useEffect } from 'react';
 import { useRemoteAutomationNotifications } from '../../data/hooks/use-remote-automation-notifications';
 import { useAppContext } from '../../data/hooks/services-context';
 import { setUi, useUiStore } from '../../state/ui-store';
+import { WorkMemoryKeeper } from '../agent-work/live/WorkMemoryKeeper';
 import { useVisibleAgentClient } from '../agents/use-agent-overview';
 import { useAgentStream } from '../agents/use-agent-stream';
 import { useStartFolder } from '../connect/use-start-folder';
@@ -13,6 +14,7 @@ import { useKeyboard } from '../keyboard/use-keyboard';
 import { useHistoryRecording } from '../history/use-history-recording';
 import { MailActionsProvider } from '../mail/MailActionsProvider';
 import { setRightOpen } from '../mail/navigation';
+import { useAgentRunOpens } from '../agent-notifications/use-agent-run-opens';
 import { useNotificationNavigation } from '../mail/use-notification-navigation';
 import { SeenRunsKeeper } from '../next/SeenRunsKeeper';
 import { AskAboutSelection } from '../quote-selection/AskAboutSelection';
@@ -47,6 +49,7 @@ function Shell() {
   useRemoteAutomationNotifications(platform);
   useTrayReporter();
   useNotificationNavigation();
+  useAgentRunOpens();
   const commit = useLayoutPersistence();
   useScopeValidation();
   useWindowTitle();
@@ -115,6 +118,7 @@ function Shell() {
         </>
       ) : null}
       <SeenRunsKeeper />
+      <WorkMemoryKeeper />
       <AskAboutSelection />
       <OverlayHost />
       <ContextMenuHost />

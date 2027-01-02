@@ -1,5 +1,7 @@
 import type { AgentWorkRequest } from '@relay/shared';
 import { useEffect } from 'react';
+import { PressGuardContext, usePressGuard } from '../press/press-guard';
+import { SettledPresses } from '../press/SettledPresses';
 import { useOpenedWork } from '../work-context';
 import { ConfirmationRequest } from './ConfirmationRequest';
 import { goneUnsettled, keepDecisionsOn, useDecisions } from './decision-store';
@@ -36,6 +38,7 @@ export interface WorkRequestsProps {
 
 export function WorkRequests({ requests, blocked }: WorkRequestsProps) {
   const { work } = useOpenedWork();
+  const outer = usePressGuard();
   const gone = goneUnsettled(
     useDecisions(work),
     requests.map(({ id }) => id),
@@ -46,14 +49,20 @@ export function WorkRequests({ requests, blocked }: WorkRequestsProps) {
       requests.map(({ id }) => id),
     );
   }, [requests, work]);
-  return requests.length + gone.length === 0 ? null : (
-    <div className="aw-bars" role="region" aria-label="Čaká na teba">
-      {requests.map((request) => (
-        <OneRequest key={request.id} request={request} blocked={blocked} />
-      ))}
-      {gone.map(({ requestId, state }) => (
-        <GoneDecision key={requestId} requestId={requestId} state={state} />
-      ))}
-    </div>
+  return (
+    <SettledPresses mark={requests.map(({ id }) => id).join('\n')} arrived={false}>
+      {requests.length + gone.length === 0 ? null : (
+        <div className="aw-bars" role="region" aria-label="Čaká na teba">
+          {requests.map((request) => (
+            <OneRequest key={request.id} request={request} blocked={blocked} />
+          ))}
+          <PressGuardContext value={outer}>
+            {gone.map(({ requestId, state }) => (
+              <GoneDecision key={requestId} requestId={requestId} state={state} />
+            ))}
+          </PressGuardContext>
+        </div>
+      )}
+    </SettledPresses>
   );
 }

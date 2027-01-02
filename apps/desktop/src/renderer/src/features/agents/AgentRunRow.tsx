@@ -3,6 +3,9 @@ import type { AgentRun } from '@relay/shared';
 import { cx } from '@relay/ui';
 import { AgentSourceLogo } from './AgentSourceLogo';
 import { isOutdated } from './outdated-runs';
+import { RunDot } from './RunDot';
+import { runNote } from './run-note';
+import { RunNoteText } from './RunNoteText';
 import { SOURCE_NAME } from './source-meta';
 
 export interface AgentRunRowProps {
@@ -29,7 +32,7 @@ export function AgentRunRow({ id, run, now, selected, onSelect, onOpen }: AgentR
         onOpen(run);
       }}
     >
-      <span className={cx('ag-dot', `ag-dot-${run.state}`)} aria-hidden="true" />
+      <RunDot run={run} />
       <span className="who">
         <AgentSourceLogo source={run.source} />
         <span className="who-n">{SOURCE_NAME[run.source]}</span>
@@ -39,6 +42,7 @@ export function AgentRunRow({ id, run, now, selected, onSelect, onOpen }: AgentR
           {run.title}
         </span>
         {outdated ? <span className="chip">Staršie údaje</span> : null}
+        <RunNoteText note={runNote(run, now)} place={run.project} />
       </span>
       <span className="ag-meta">
         {run.project === null ? null : <span className="ag-place">{run.project}</span>}

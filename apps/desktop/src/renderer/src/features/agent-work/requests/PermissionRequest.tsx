@@ -1,4 +1,5 @@
 import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { useOpenedWork } from '../work-context';
 import { permissionWords } from './permission-words';
 import { RequestBar } from './RequestBar';
@@ -32,6 +33,7 @@ export function PermissionRequest({ request, blocked }: RequestProps<'permission
       }
     >
       <ActButton
+        meaning={meaningOf('deny', request)}
         disabled={actions.locked}
         onClick={() => {
           actions.decide({ kind: 'deny' });
@@ -40,6 +42,7 @@ export function PermissionRequest({ request, blocked }: RequestProps<'permission
         Zamietnuť
       </ActButton>
       <ActButton
+        meaning={meaningOf('allowOnce', request)}
         variant="primary"
         disabled={actions.locked}
         onClick={() => {

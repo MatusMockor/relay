@@ -10,14 +10,15 @@ import {
   type AgentOverviewEvent,
   type AgentRun,
   DeviceSettingsSchema,
+  NO_RUN_FACTS,
   type SourceKey,
 } from '@relay/shared/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AgentOverviewService } from '../../src/main/agent-overview/agent-overview-service';
 import {
-  AgentOverviewService,
   BACKGROUND_REFRESH_MS,
   VISIBLE_REFRESH_MS,
-} from '../../src/main/agent-overview/agent-overview-service';
+} from '../../src/main/agent-overview/refresh-pace';
 import { JsonFile } from '../../src/main/storage/json-file';
 import { ManualTime } from './support/manual-time';
 import { createTestLogger } from './support/memory-log-sink';
@@ -34,6 +35,7 @@ const RUN: AgentRun = {
   updatedAt: '2026-12-29T10:00:00.000Z',
   detail: null,
   work: null,
+  ...NO_RUN_FACTS,
 };
 
 class CountingSource implements AgentSource {

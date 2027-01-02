@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useUiStore } from '../src/state/ui-store';
 import { agentRunFolder, SOURCES } from '../src/state/folders';
@@ -24,6 +24,7 @@ import {
   write,
   WRITER,
 } from './support/new-work';
+import { settled } from './support/open-work';
 
 const TEXT = 'Priprav prehľad troch dodávateľov.';
 
@@ -197,7 +198,7 @@ describe('starting work with an agent', () => {
     await waitForTargets(dialog, 'Agent');
     expect(pickedIn(dialog, 'Agent')).toBe('Redaktor');
     within(dialog).getByText(/agent sa do nej hneď pustí/);
-    pick(dialog, 'Agent', 'Tester (pozastavený)');
+    pick(dialog, 'Agent', 'Tester');
 
     within(dialog).getByText(/agent je pozastavený/);
     expect(within(dialog).queryByText(/hneď pustí/)).toBeNull();
@@ -230,5 +231,47 @@ describe('starting work with an agent', () => {
     });
     expect(app.work.writes.start).toHaveLength(1);
     expect(app.work.writes.start[0]?.work).toMatchObject({ companyId: COMPANY, agentId: WRITER });
+  });
+
+  it.each([
+    ['Hermes', 'hermes', 'Profil', 'Začať rozhovor'],
+    ['Paperclip', 'paperclip', 'Firma', 'Zadať úlohu'],
+  ] as const)(
+    'does not make another attempt for %s from the second half of a double click',
+    async (_, source, field, action) => {
+      app.show();
+      const dialog = await openDialog(source);
+      await waitForTargets(dialog, field);
+      write(dialog, TEXT);
+      app.work.refusedStart = { code: 'validation_failed', message: 'Zadanie odmietnuté.' };
+      fireEvent.click(actionIn(dialog, action), { detail: 1 });
+      await within(dialog).findByText(/Zadanie odmietnuté/);
+      await waitFor(() => {
+        expect(actionIn(dialog, action).disabled).toBe(false);
+      });
+      fireEvent.click(actionIn(dialog, action), { detail: 2 });
+      await settled();
+      expect(app.work.writes.start).toHaveLength(1);
+      fireEvent.click(actionIn(dialog, action), { detail: 1 });
+
+      await waitFor(() => {
+        expect(app.work.writes.start).toHaveLength(2);
+      });
+    },
+  );
+
+  it('takes the next press after the shortcut although macOS never releases its Enter', async () => {
+    app.show();
+    const dialog = await openDialog('paperclip');
+    await waitForTargets(dialog, 'Firma');
+    write(dialog, TEXT);
+    app.work.started = { status: 'uncertain', message: 'Spojenie sa prerušilo.' };
+    fireEvent.keyDown(textOf(dialog), { key: 'Enter', metaKey: true });
+    await within(dialog).findByText(/Spojenie sa prerušilo/);
+    fireEvent.keyUp(textOf(dialog), { key: 'Meta' });
+    await settled();
+    tap(actionIn(dialog, 'Skontrolovať'));
+
+    await within(dialog).findByRole('button', { name: 'Poslať znova' });
   });
 });

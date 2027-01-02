@@ -1,18 +1,18 @@
-import type { AgentRun } from '@relay/shared';
 import { Icon } from '@relay/ui';
 import type { ReactNode } from 'react';
 import { matchCount } from '../shown-matches';
 import type { RunResults } from './use-run-results';
+import type { WorkMatch } from './work-matches';
 
 export const AGENT_SECTION = 'Agenti';
 export const AGENT_ERROR_NOTE = 'Prehľad agentov sa nepodarilo načítať, ich úlohy tu chýbajú.';
 
 export interface AgentSectionProps {
   readonly results: RunResults;
-  readonly renderRun: (run: AgentRun) => ReactNode;
+  readonly renderMatch: (match: WorkMatch) => ReactNode;
 }
 
-export function AgentSection({ results, renderRun }: AgentSectionProps) {
+export function AgentSection({ results, renderMatch }: AgentSectionProps) {
   const { items, status } = results;
   const pending = status === 'pending';
   if (status === 'error') {
@@ -32,7 +32,7 @@ export function AgentSection({ results, renderRun }: AgentSectionProps) {
         {AGENT_SECTION}
         <span className="r">{pending ? 'načítavam…' : matchCount(results)}</span>
       </div>
-      {items.map(renderRun)}
+      {items.map(renderMatch)}
     </div>
   );
 }

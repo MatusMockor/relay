@@ -9,8 +9,10 @@ import {
 import { useOlderMessages } from '../../messenger/list/use-older-messages';
 import { useToday } from '../../messenger/state/use-today';
 import type { WorkState } from '../live/work-state';
+import { readingPlaceOf } from '../live/work-store';
 import { useOpenedWork } from '../work-context';
-import { type WorkRow, workRowsOf } from './feed-rows';
+import { FeedRows, type WorkRow } from './feed-rows';
+import { useFeedTravel } from './use-feed-travel';
 import { useItemToggles } from './use-item-toggles';
 import { WorkItem } from './WorkItem';
 
@@ -35,23 +37,31 @@ const lastOf = ({ entries }: AgentWorkDetail): LastFeedMessage | null => {
 export interface WorkFeedProps {
   readonly detail: AgentWorkDetail;
   readonly earlier: WorkState['earlier'];
+  readonly fresh: WorkState['fresh'];
 }
 
-export function WorkFeed({ detail, earlier }: WorkFeedProps) {
-  const { watcher } = useOpenedWork();
+export function WorkFeed({ detail, earlier, fresh }: WorkFeedProps) {
+  const { work, watcher } = useOpenedWork();
+  const [opensAt] = useState(() => readingPlaceOf(work));
   const now = useToday();
-  const rows = useMemo(() => workRowsOf(detail, now), [detail, now]);
+  const [feedRows] = useState(() => new FeedRows());
+  const rows = useMemo(() => feedRows.of(detail, now), [detail, feedRows, now]);
+  const keys = useMemo(
+    () => rows.filter(({ kind }) => kind === 'item').map(({ key }) => key),
+    [rows],
+  );
   const [active, setActive] = useState<string | null>(null);
-  const toggles = useItemToggles();
+  const toggles = useItemToggles(opensAt?.open);
   const feed = useFeedVirtualizer({
     rows,
     estimate: estimateOf,
     pinned: [active],
+    opensOnTarget: opensAt !== null,
     last: lastOf(detail),
   });
   const { scrollRef, virtualizer } = feed;
   const focus = useFeedFocus({
-    keys: rows.filter(({ kind }) => kind === 'item').map(({ key }) => key),
+    keys,
     active,
     setActive,
     container: scrollRef,
@@ -62,8 +72,17 @@ export function WorkFeed({ detail, earlier }: WorkFeedProps) {
       );
     },
   });
+  const back = useFeedTravel({
+    sourceKey: detail.sourceKey,
+    rows,
+    feed,
+    toggles,
+    opensAt,
+    fresh,
+    focus: focus.focus,
+  });
   const older = {
-    hasMore: detail.hasEarlier,
+    hasMore: detail.hasEarlier && fresh,
     loading: earlier === 'loading',
     failed: earlier === 'failed',
     load: watcher.loadEarlier,
@@ -74,6 +93,7 @@ export function WorkFeed({ detail, earlier }: WorkFeedProps) {
       label={detail.title}
       feed={feed}
       older={older}
+      back={back}
       renderRow={(index) => {
         const row = rows[index];
         if (row === undefined) {

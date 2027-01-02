@@ -10,7 +10,7 @@ import {
   HermesWorkSessionsSchema,
 } from './hermes-work-schemas';
 
-const LOOKBACKS = [500, 100, 0] as const;
+const LOOKBACKS = [500, 100, 0];
 const QUERY_LIMIT = 200;
 
 const ReplaySchema = z.object({
@@ -93,6 +93,7 @@ export const lookBack = async (
   ref: HermesWorkRef,
   sessionId: string,
   from: EventPosition | null,
+  distances: readonly number[] = LOOKBACKS,
 ): Promise<{ replay: Replay; isContinued: boolean }> => {
   const first = await eventsSince(caller, ref, sessionId, from);
   if (from !== null && !first.snapshot_required) {
@@ -100,7 +101,7 @@ export const lookBack = async (
   }
   const { replay_epoch: epoch, latest_seq: latest } = first;
   let replay = first;
-  for (const distance of LOOKBACKS) {
+  for (const distance of distances) {
     const sequence = Math.max(0, latest - distance);
     replay = await eventsSince(caller, ref, sessionId, { epoch, sequence });
     if (!replay.snapshot_required) {

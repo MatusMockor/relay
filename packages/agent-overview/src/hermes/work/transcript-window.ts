@@ -1,3 +1,4 @@
+import type { TurnEnding } from '../turn-ending';
 import type { HermesRow, HermesTranscript } from './hermes-work-schemas';
 import { itemsOfRows, rowKeyOf, submissionsOf } from './row-items';
 import type { WorkItem } from './work-items';
@@ -15,6 +16,7 @@ export class TranscriptWindow {
   rows: readonly HermesRow[] = [];
   items: readonly WorkItem[] = [];
   cursor: string | null = null;
+  olderEnding: TurnEnding | null = null;
   private inputs: ReadonlySet<string> = new Set();
   private isCut = false;
 

@@ -10,6 +10,7 @@ import type {
   PaperclipTaskLiveRun,
   PaperclipTaskRun,
 } from './paperclip-work-schemas';
+import type { TaskDecisions } from './task-decisions';
 
 const LOCAL_USER = 'local-board';
 const CLOSED = new Set(['done', 'cancelled']);
@@ -25,6 +26,8 @@ export interface PaperclipTask {
   readonly attachments: readonly PaperclipAttachment[];
   readonly interactions: readonly PaperclipInteraction[];
   readonly approvals: readonly PaperclipApproval[];
+  readonly decisions: TaskDecisions;
+  readonly isPaused: boolean;
   readonly liveRuns: readonly PaperclipTaskLiveRun[];
   readonly runs: readonly PaperclipTaskRun[];
 }

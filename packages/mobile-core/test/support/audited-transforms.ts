@@ -8,6 +8,7 @@ import {
   DEFAULT_AI_SETTINGS,
   HiddenSourcesSchema,
   MessageSchema,
+  MutedAgentSourcesSchema,
   SplitEntrySchema,
 } from '@relay/shared/domain';
 import type { z } from 'zod';
@@ -130,6 +131,11 @@ export const AUDITED_TRANSFORMS: readonly AuditedTransform[] = [
     name: 'HiddenSourcesSchema',
     schema: HiddenSourcesSchema,
     samples: [[], ['mail', 'slack', 'mail'], ['discord']],
+  },
+  {
+    name: 'MutedAgentSourcesSchema',
+    schema: MutedAgentSourcesSchema,
+    samples: [[], ['paperclip', 't3', 'paperclip'], ['hermes']],
   },
   {
     name: 'AttachmentContentTypeSchema',

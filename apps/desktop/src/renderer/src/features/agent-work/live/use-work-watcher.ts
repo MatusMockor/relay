@@ -1,23 +1,20 @@
 import type { AgentWorkRef } from '@relay/shared';
-import { useEffect, useRef, useState } from 'react';
-import { useAgentSetupQuery } from '../../agents/use-agent-setup-query';
-import { useAgentOverviewClient } from '../../agents/use-agent-overview';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAppContext } from '../../../data/hooks/services-context';
 import type { AgentWorkClient } from '../agent-work-client';
+import { isOtherSetup, useSetupMark } from './use-setup-mark';
+import { useTimesForgotten } from './work-store';
 import { WorkWatcher } from './work-watcher';
 
-const useSetupMark = (source: AgentWorkRef['source']): string | null => {
-  const { data } = useAgentSetupQuery(useAgentOverviewClient());
-  if (data === undefined) {
-    return null;
-  }
-  const signIn = source === 'hermes' ? data.signIn.hermes.status : null;
-  return JSON.stringify([data.config[source], signIn]);
-};
-
 export const useWorkWatcher = (client: AgentWorkClient, ref: AgentWorkRef): WorkWatcher => {
-  const [watcher] = useState(() => new WorkWatcher(client, ref));
+  const { now } = useAppContext();
+  const [watcher] = useState(() => new WorkWatcher(client, ref, now));
   const mark = useSetupMark(ref.source);
   const known = useRef(mark);
+  const forgotten = useTimesForgotten(ref);
+  useLayoutEffect(() => {
+    watcher.open();
+  }, [watcher]);
   useEffect(() => {
     watcher.start();
     return () => {
@@ -27,9 +24,17 @@ export const useWorkWatcher = (client: AgentWorkClient, ref: AgentWorkRef): Work
   useEffect(() => {
     const before = known.current;
     known.current = mark;
-    if (before !== null && mark !== null && before !== mark) {
-      watcher.restart();
+    if (before === null || mark === null || isOtherSetup(before, mark)) {
+      return;
+    }
+    if (before.signIn !== mark.signIn) {
+      watcher.renew();
     }
   }, [mark, watcher]);
+  useLayoutEffect(() => {
+    if (forgotten > 0) {
+      watcher.startOver();
+    }
+  }, [forgotten, watcher]);
   return watcher;
 };

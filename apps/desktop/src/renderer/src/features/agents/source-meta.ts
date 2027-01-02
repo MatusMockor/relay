@@ -10,7 +10,7 @@ export const SOURCE_NAME: Readonly<Record<AgentSourceKind, string>> = {
 export const PROJECT_LABEL: Readonly<Record<AgentSourceKind, string>> = {
   t3: 'Projekt',
   hermes: 'Profil',
-  paperclip: 'Organizácia',
+  paperclip: 'Firma',
 };
 
 export interface StatusMeta {
@@ -33,5 +33,5 @@ export const RUN_STATE: Readonly<Record<AgentRunState, StatusMeta>> = {
   needsMe: { tone: 'warn', label: 'Čaká na teba' },
   failed: { tone: 'bad', label: 'Zlyhalo' },
   working: { tone: 'busy', label: 'Pracuje' },
-  done: { tone: 'ok', label: 'Dokončené' },
+  done: { tone: 'ok', label: 'Hotové' },
 };

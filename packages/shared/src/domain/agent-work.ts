@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AgentRunStateSchema } from './agent-overview';
+import { AgentRunEndingSchema, AgentRunStateSchema } from './agent-overview';
 import { AgentWorkRefSchema } from './agent-work-ref';
 import { IsoDateTimeSchema } from './primitives';
 
@@ -110,6 +110,34 @@ export const AgentWorkReplySchema = z.discriminatedUnion('allowed', [
 ]);
 export type AgentWorkReply = z.infer<typeof AgentWorkReplySchema>;
 
+export const AgentWorkOutputSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('document'),
+    key: IdSchema,
+    title: LabelSchema,
+    at: MomentSchema,
+  }),
+  z.object({
+    kind: z.literal('file'),
+    file: AgentWorkFileSchema,
+    entryId: IdSchema.nullable(),
+    at: MomentSchema,
+  }),
+]);
+export type AgentWorkOutput = z.infer<typeof AgentWorkOutputSchema>;
+
+export const AgentWorkOutputsSchema = z.object({
+  items: z.array(AgentWorkOutputSchema).max(500),
+  complete: z.boolean(),
+});
+export type AgentWorkOutputs = z.infer<typeof AgentWorkOutputsSchema>;
+
+export const AgentWorkRetrySchema = z.object({
+  key: AgentWorkStateKeySchema,
+  label: LabelSchema,
+});
+export type AgentWorkRetry = z.infer<typeof AgentWorkRetrySchema>;
+
 export const AgentWorkDetailSchema = z.object({
   ref: AgentWorkRefSchema,
   sourceKey: AgentWorkStateKeySchema,
@@ -130,8 +158,20 @@ export const AgentWorkDetailSchema = z.object({
   replyKey: AgentWorkStateKeySchema,
   replyNotice: LabelSchema.nullable(),
   acceptsFiles: z.boolean(),
+  ending: AgentRunEndingSchema.nullable().default(null),
+  workingRuns: z.number().int().nonnegative().default(0),
+  outputs: AgentWorkOutputsSchema.default(() => ({ items: [], complete: false })),
+  retry: AgentWorkRetrySchema.nullable().default(null),
 });
 export type AgentWorkDetail = z.infer<typeof AgentWorkDetailSchema>;
+
+export const NO_WORK_FACTS: Pick<AgentWorkDetail, 'ending' | 'workingRuns' | 'outputs' | 'retry'> =
+  {
+    ending: null,
+    workingRuns: 0,
+    outputs: { items: [], complete: false },
+    retry: null,
+  };
 
 export const AgentWorkProblemSchema = z.object({
   code: z.enum(['offline', 'signInRequired', 'notFound', 'notConfigured']),

@@ -6,12 +6,15 @@ import {
   AgentWorkPageSchema,
 } from '../domain/agent-work';
 import { AgentWorkRefSchema } from '../domain/agent-work-ref';
+import { AgentWorkSearchInputSchema, AgentWorkSearchSchema } from '../domain/agent-work-search';
 import {
   AgentWorkDecisionInputSchema,
   AgentWorkReplyInputSchema,
   AgentWorkResumeInputSchema,
+  AgentWorkRetryInputSchema,
   AgentWorkStartInputSchema,
   AgentWorkStopInputSchema,
+  AgentWorkTargetsInputSchema,
   AgentWorkTargetsSchema,
   agentWorkWriteSchema,
 } from '../domain/agent-work-writes';
@@ -40,11 +43,13 @@ export const agentWorkInvokeChannels = {
   ),
   'local.agentWork.stop': invokeChannel(AgentWorkStopInputSchema, OkResponseSchema),
   'local.agentWork.resumeAgent': invokeChannel(AgentWorkResumeInputSchema, OkResponseSchema),
-  'local.agentWork.targets': invokeChannel(z.undefined(), AgentWorkTargetsSchema),
+  'local.agentWork.targets': invokeChannel(AgentWorkTargetsInputSchema, AgentWorkTargetsSchema),
   'local.agentWork.start': invokeChannel(
     AgentWorkStartInputSchema,
     agentWorkWriteSchema(AgentWorkRefSchema),
   ),
+  'local.agentWork.retry': invokeChannel(AgentWorkRetryInputSchema, agentWorkWriteSchema(z.null())),
+  'local.agentWork.search': invokeChannel(AgentWorkSearchInputSchema, AgentWorkSearchSchema),
   'local.agentWork.resolveLink': invokeChannel(
     RefInputSchema.extend({ path: z.string().min(1).max(2_048) }),
     AgentWorkRefSchema.nullable(),

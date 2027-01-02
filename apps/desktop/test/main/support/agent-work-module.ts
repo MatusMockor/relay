@@ -1,8 +1,10 @@
 import { HermesSession, NodeHttpTransport } from '@relay/agent-overview';
 import { DeviceSettingsStore, NamespacedSecretStore } from '@relay/local-runtime';
 import {
+  type AgentOverview,
   type AgentWorkEvent,
   type AgentWorkRef,
+  type AgentWorkSourceKind,
   DeviceSettingsSchema,
   type SourceKey,
 } from '@relay/shared/domain';
@@ -44,6 +46,9 @@ export class AgentWorkModuleWorld {
   readonly config: AgentConfigStore;
   readonly work: AgentWorkModule;
   readonly logs: ReturnType<typeof createTestLogger>['sink'];
+  overview: AgentOverview = [];
+  readonly refreshed: AgentWorkSourceKind[] = [];
+  onRefresh: () => void = () => undefined;
   created = 0;
   readonly gate: AgentOverviewGate;
 
@@ -70,7 +75,14 @@ export class AgentWorkModuleWorld {
       deviceSettings: this.settings,
       transport: new NodeHttpTransport(),
       hermesSession: new HermesSession(credentials.hermes),
-      refreshOverview: () => undefined,
+      overview: {
+        latest: () => this.overview,
+        refreshSource: (source) => {
+          this.refreshed.push(source);
+          this.onRefresh();
+          return Promise.resolve();
+        },
+      },
       signInRefused: () => undefined,
       timers: this.time,
       now: () => this.time.now(),

@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { RUN_STATE } from '../../agents/source-meta';
 import { runKeyOf } from '../../agents/run-key';
 import { useOpenRun } from '../../agents/use-open-run';
-import { otherRunsOf, useWorkRuns } from '../runs/use-work-runs';
+import { useOtherRuns } from '../runs/use-work-runs';
 import { SOURCE_WORDS } from '../source-words';
 
 const WAITING_TITLE = 'Ďalšie na teba čakajú';
@@ -12,7 +12,7 @@ const WAITING_TITLE = 'Ďalšie na teba čakajú';
 export function OtherWork({ work }: { readonly work: AgentWorkRef }) {
   const titleId = useId();
   const openRun = useOpenRun();
-  const { waiting, runs } = otherRunsOf(work, useWorkRuns(work.source));
+  const { waiting, runs } = useOtherRuns(work);
   if (runs.length === 0) {
     return null;
   }

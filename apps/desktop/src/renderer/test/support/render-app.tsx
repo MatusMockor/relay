@@ -1,6 +1,7 @@
 import type { ChatClient, MailClient } from '@relay/client';
 import { createDemoChatClient, createDemoMailClient } from '@relay/client/demo';
 import { DEFAULT_DEVICE_SETTINGS, type DeviceSettings } from '@relay/shared';
+import { resetPresses } from '../../src/features/agent-work/press/press-clock';
 import { resetLayers } from '@relay/ui';
 import { QueryClient } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react';
@@ -51,6 +52,7 @@ export const resetMemoryStores = (): void => {
   cleanup();
   forgetUnsavedWork();
   resetLayers();
+  resetPresses();
   resetHistoryPresses();
   resetTrackpadSwipe();
   useSessionStore.setState(INITIAL_SESSION);

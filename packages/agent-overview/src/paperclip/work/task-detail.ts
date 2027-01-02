@@ -1,13 +1,15 @@
-import type {
-  AgentRunState,
-  AgentWorkAgent,
-  AgentWorkReply,
-  AgentWorkRequest,
-  AgentWorkStep,
+import {
+  type AgentRunState,
+  type AgentWorkAgent,
+  type AgentWorkReply,
+  type AgentWorkRequest,
+  type AgentWorkStep,
 } from '@relay/shared/domain';
 import { toIso } from '../../core/timestamp';
 import type { SourceWorkDetail } from '../../work/agent-work-source';
-import { finishedStateOf } from '../paperclip-run-mapper';
+import { endingOf } from '../paperclip-endings';
+import { liveStateOf } from '../paperclip-live-facts';
+import { isBlockedOnOwner, taskStateOf } from '../paperclip-task-state';
 import { isClosed, type PaperclipTask, refOfIssue } from './paperclip-task';
 import { replyNoticeOf } from './reply-notice';
 import { planReply } from './reply-plan';
@@ -16,6 +18,8 @@ import { toAssignment, toEntries } from './task-entries';
 import { toRequests } from './task-requests';
 import { replyKeyOf } from './reply-key';
 import { stopKeyOf } from './stop-key';
+import { outputsOf } from './task-outputs';
+import { lastRunOf, needsRecovery, retryOf } from './task-run';
 
 const PRIORITIES: Readonly<Record<string, string>> = {
   critical: 'Kritická',
@@ -24,26 +28,19 @@ const PRIORITIES: Readonly<Record<string, string>> = {
   low: 'Nízka',
 };
 
-const lastRunState = ({ issue, runs }: PaperclipTask): AgentRunState | null => {
-  const last = runs.find(({ contextIssueId = issue.id }) => contextIssueId === issue.id);
-  return last === undefined ? null : finishedStateOf(last.status);
-};
+const HUMAN_OWNERS = new Set(['board', 'user']);
 
 const stateOf = (task: PaperclipTask, requests: readonly AgentWorkRequest[]): AgentRunState => {
-  if (requests.length > 0) {
-    return 'needsMe';
-  }
-  if (task.liveRuns.length > 0) {
-    return 'working';
-  }
-  if (isClosed(task.issue)) {
-    return 'done';
-  }
-  const lastState = lastRunState(task);
-  if (lastState !== 'failed' && task.issue.status === 'blocked') {
-    return 'needsMe';
-  }
-  return lastState ?? 'working';
+  const { issue, liveRuns } = task;
+  const state = taskStateOf({
+    issueStatus: issue.status,
+    isWaiting: requests.length > 0,
+    live: liveRuns.map(liveStateOf),
+    lastRun: lastRunOf(task)?.status,
+    isHeld:
+      isBlockedOnOwner(issue) || HUMAN_OWNERS.has(issue.activeRecoveryAction?.ownerType ?? ''),
+  });
+  return state ?? 'working';
 };
 
 const agentOf = (task: PaperclipTask): AgentWorkAgent | null => {
@@ -77,21 +74,62 @@ const closedNotice = (task: PaperclipTask): AgentWorkStep[] => {
   ];
 };
 
+const holdNotice = (task: PaperclipTask): AgentWorkStep[] => {
+  if (!needsRecovery(task)) {
+    return [];
+  }
+  return [
+    {
+      kind: 'step',
+      id: `held:${task.issue.id}`,
+      at: null,
+      label: 'Obnov v Paperclipe',
+      detail:
+        'Nie je isté, čo posledný beh stihol vykonať, preto Paperclip nový nespustí. Over to v ňom alebo zadaj prácu ako novú úlohu.',
+      state: 'failed',
+    },
+  ];
+};
+
+const pauseNotice = (task: PaperclipTask): AgentWorkStep[] => {
+  if (!task.isPaused) {
+    return [];
+  }
+  return [
+    {
+      kind: 'step',
+      id: `paused:${task.issue.id}`,
+      at: null,
+      label: 'Pozastavené v Paperclipe',
+      detail:
+        'Úloha alebo jej nadradená úloha je pozastavená, preto nový pokus nezačne. Spusti ju znova v Paperclipe.',
+      state: 'failed',
+    },
+  ];
+};
+
 export const toWorkDetail = (task: PaperclipTask): SourceWorkDetail => {
   const { issue } = task;
   const requests = toRequests(task);
+  const state = stateOf(task, requests);
   const reply = replyOf(task);
   return {
     ref: refOfIssue(issue),
     title: issue.title,
-    state: stateOf(task, requests),
+    state,
     place: task.companyName,
     code: issue.identifier ?? null,
     priority: PRIORITIES[issue.priority ?? ''] ?? issue.priority ?? null,
     startedAt: toIso(issue.startedAt ?? issue.createdAt),
     updatedAt: toIso(issue.updatedAt),
     agent: agentOf(task),
-    entries: [toAssignment(task), ...toEntries(task), ...closedNotice(task)],
+    entries: [
+      toAssignment(task),
+      ...toEntries(task),
+      ...closedNotice(task),
+      ...holdNotice(task),
+      ...pauseNotice(task),
+    ],
     hasEarlier: task.hasEarlier,
     requests,
     working: task.liveRuns.length > 0,
@@ -100,5 +138,9 @@ export const toWorkDetail = (task: PaperclipTask): SourceWorkDetail => {
     replyKey: replyKeyOf(task),
     replyNotice: replyNoticeOf(task),
     acceptsFiles: reply.allowed,
+    ending: state === 'done' ? endingOf(issue.status, lastRunOf(task)?.status ?? null) : null,
+    workingRuns: task.liveRuns.length,
+    outputs: outputsOf(task),
+    retry: state === 'failed' ? retryOf(task) : null,
   };
 };

@@ -1,0 +1,82 @@
+.aw-series {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 4px 19px 4px 26px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.aw-series b {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg);
+  font-weight: var(--w-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aw-series-n {
+  flex: none;
+  color: var(--accent);
+}
+.aw-series .sp {
+  flex: 1;
+}
+.aw-series .btn {
+  flex: none;
+}
+.aw-stage {
+  anchor-name: --work-stage;
+}
+.aw-stage,
+.aw-read {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.aw-write {
+  flex: none;
+}
+.aw-write[hidden] {
+  display: none;
+}
+.aw-bars:has(~ .aw-write[hidden]) {
+  margin-bottom: 12px;
+}
+.aw-write > .cm-cmp {
+  margin-top: 12px;
+}
+.aw-conv .btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+@container main (max-width: 600px) {
+  .aw-series {
+    padding-inline: 12px;
+  }
+}
+@media (max-height: 640px) {
+  .aw-write > .cm-cmp.aw-idle {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .aw-write > .cm-cmp.aw-idle > :not(.cm-field, .cm-cmp-f) {
+    grid-column: 1 / -1;
+  }
+  .aw-write > .cm-cmp.aw-idle textarea {
+    min-height: 23px;
+    max-height: 23px;
+  }
+  .aw-write > .cm-cmp.aw-idle .cm-cmp-f {
+    flex-wrap: nowrap;
+  }
+  .aw-write > .cm-cmp.aw-idle .cm-cmp-f .sp {
+    display: none;
+  }
+}

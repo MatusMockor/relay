@@ -2,7 +2,8 @@
 .update-prompt {
   --above-composers: max(
     anchor(--conversation-composer top, 0px),
-    anchor(--thread-composer top, 0px)
+    anchor(--thread-composer top, 0px),
+    anchor(--work-stage bottom, 0px)
   );
 }
 .toasts {

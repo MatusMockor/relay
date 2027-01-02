@@ -17,6 +17,7 @@ import { agentField, composer, main, openWork, WORK, workButton } from './work-v
 const WEEK_MS = 7 * 24 * 60 * 60 * 1_000;
 const NEW_WORK_DRAFT = 'relay.new-work.draft';
 const ELSEWHERE = 'Správa patrí inému nastaveniu zdroja';
+const NEW_ADDRESS = 'Zdroj má medzitým inú adresu. Správa pôjde na tú novú.';
 
 const ageUnsureTask = (page: Page): Promise<void> =>
   page.evaluate(
@@ -89,6 +90,8 @@ const replyElsewhere = async (context: WorkContext): Promise<void> => {
     await workButton(page, WORK.anew).click();
     await main(page).getByText(ELSEWHERE).waitFor({ state: 'detached' });
     assert.ok(await workButton(page, WORK.send).isDisabled(), 'the new setup is read first');
+    await main(page).getByRole('alert').getByText(NEW_ADDRESS).waitFor();
+    await takeThemed(context, 'message to a new address');
     await workButton(page, WORK.seen).click();
   });
   await expectPaperclip(context, 1, () => workButton(page, WORK.send).click());

@@ -1,6 +1,7 @@
 import { type DeskReply, type DeskRoute, ok, refused, route } from './desk-reply';
 import type { DeskState } from './desk-state';
 import { BOARD, type DeskComment, type DeskIssue } from './paperclip-issue';
+import { paperclipSearch } from './paperclip-search';
 
 const NO_ISSUE = refused(404, 'Issue not found');
 
@@ -69,9 +70,12 @@ const companyReads = (state: DeskState): DeskRoute[] => [
   route('GET', 'companies/:id/attention', (_request, [companyId = '']) =>
     ok({ items: state.cardsOf(companyId), nextCursor: null }),
   ),
+  route('GET', 'companies/:id/decisions', () => ok([])),
   route('GET', 'companies/:id/issues', ({ params }, [companyId = '']) => {
+    const wanted = (params.get('q') ?? '').toLowerCase();
     const newestFirst = state
       .issuesOf(companyId)
+      .filter(({ identifier, title }) => `${identifier} ${title}`.toLowerCase().includes(wanted))
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
       .map(({ id, identifier, title, status, updatedAt }) => ({
         id,
@@ -81,6 +85,13 @@ const companyReads = (state: DeskState): DeskRoute[] => [
         updatedAt,
       }));
     return ok(pageOf(newestFirst, params));
+  }),
+  route('GET', 'heartbeat-runs/:id', (_request, [runId = '']) => {
+    const issue = state.issues.find(({ runs }) => runs.some(({ id }) => id === runId));
+    const run = state.run(runId);
+    return run === undefined || issue === undefined
+      ? refused(404, 'Heartbeat run not found')
+      : ok({ ...run, contextSnapshot: { issueId: issue.id } });
   }),
 ];
 
@@ -98,14 +109,15 @@ const issueReads = (state: DeskState): DeskRoute[] => {
     read('issues/:id/documents', ({ documents }) => ok(documents)),
     read('issues/:id/interactions', ({ interactions }) => ok(interactions)),
     read('issues/:id/approvals', () => ok([])),
+    read('issues/:id/tree-control/state', () => ok({ activePauseHold: null })),
     read('issues/:id/attachments', ({ files }) =>
       ok(files.map(({ content: _content, ...file }) => file)),
     ),
     read('issues/:id/live-runs', ({ runs }) =>
       ok(runs.filter(({ finishedAt }) => finishedAt === null)),
     ),
-    read('issues/:id/runs', ({ runs }) =>
-      ok(runs.map(({ id, ...run }) => ({ runId: id, ...run }))),
+    read('issues/:id/runs', ({ id: contextIssueId, runs }) =>
+      ok(runs.map(({ id, ...run }) => ({ runId: id, contextIssueId, ...run }))),
     ),
     route('GET', 'issues/:id/comments/:id', (_request, [reference = '', commentId]) => {
       const comment = state.issue(reference)?.comments.find(({ id }) => id === commentId);
@@ -125,6 +137,7 @@ const issueReads = (state: DeskState): DeskRoute[] => {
 };
 
 export const paperclipReads = (state: DeskState): DeskRoute[] => [
+  paperclipSearch(state),
   ...companyReads(state),
   ...issueReads(state),
 ];

@@ -3,7 +3,7 @@ import { DEFAULT_SEARCH_FILTERS, type SearchFilters } from '../../state/search-f
 import { useUiStore } from '../../state/ui-store';
 import type { SearchPlace } from './chat/search-place';
 import { type SearchPlaceModel, useSearchPlace } from './chat/use-search-place';
-import { type PaletteEntry, recentEntries } from './palette-entries';
+import { matchKey, OLDER_ENTRY, type PaletteEntry, recentEntries } from './palette-entries';
 import { readRecentSearches } from './recent-searches';
 import { showResultsInList } from './search-actions';
 import { type SearchChip, toggleChip } from './search-filters';
@@ -38,6 +38,19 @@ const initialQuery = (): string => {
 const initialFilters = (): SearchFilters =>
   useUiStore.getState().searchFilters ?? DEFAULT_SEARCH_FILTERS;
 
+const activeEntry = (
+  entries: readonly PaletteEntry[],
+  cursorKey: string | null,
+  { older }: Found,
+): PaletteEntry | undefined => {
+  const pointed = entries.find(({ key }) => key === cursorKey);
+  if (pointed === undefined && cursorKey === OLDER_ENTRY.key && older.asked) {
+    const [first] = older.items;
+    return first && entries.find(({ key }) => key === matchKey(first));
+  }
+  return pointed ?? entries[0];
+};
+
 export const useSearchPalette = (): SearchPaletteModel => {
   const openEntry = useOpenEntry();
   const [query, setQueryValue] = useState(initialQuery);
@@ -49,7 +62,7 @@ export const useSearchPalette = (): SearchPaletteModel => {
   const places = useSearchPlace();
   const found = useFound(query, filters, places);
   const entries = query.trim() === '' ? recentEntries(recent) : found.entries;
-  const active = entries.find((entry) => entry.key === cursorKey) ?? entries[0];
+  const active = activeEntry(entries, cursorKey, found);
   const setQuery = (value: string) => {
     setQueryValue(value);
     setCursorKey(null);
@@ -79,7 +92,7 @@ export const useSearchPalette = (): SearchPaletteModel => {
       setCursorKey(entry.key);
     },
     move: (delta) => {
-      const index = active === undefined ? 0 : entries.indexOf(active);
+      const index = active === undefined ? entries.length : entries.indexOf(active);
       const next = entries[Math.max(0, Math.min(entries.length - 1, index + delta))];
       setFollowActive(true);
       setCursorKey(next?.key ?? null);
@@ -90,6 +103,11 @@ export const useSearchPalette = (): SearchPaletteModel => {
       }
       if (entry.kind === 'recent') {
         setQuery(entry.query);
+        return;
+      }
+      if (entry.kind === 'older') {
+        setCursorKey(entry.key);
+        found.older.ask();
         return;
       }
       if (entry.kind === 'widen') {

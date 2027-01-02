@@ -1,11 +1,10 @@
 import { describeError, MailClientError } from '@relay/client';
 import type { ProviderChatSearch } from '@relay/client/react';
 import type { ChatConnection, ChatConnectionId } from '@relay/shared';
+import type { SearchProblem } from '../ProblemNote';
 
-export interface ChatSearchProblem {
+export interface ChatSearchProblem extends SearchProblem {
   readonly connectionId: ChatConnectionId;
-  readonly text: string;
-  readonly retry: (() => void) | null;
 }
 
 export const CHAT_OFFLINE_NOTE = 'Slack je odpojený, hľadám len v uložených správach.';

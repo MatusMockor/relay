@@ -1,6 +1,7 @@
 import type {
   AgentWorkDocument,
   AgentWorkPage,
+  AgentWorkSearch,
   AgentWorkUpload,
   AgentWorkWrite,
   PaperclipWorkRef,
@@ -12,10 +13,12 @@ import type {
   AgentWorkListener,
   AgentWorkReplyOf,
   AgentWorkResumeOf,
+  AgentWorkRetryOf,
   AgentWorkSource,
   AgentWorkStartOf,
   AgentWorkStopOf,
 } from '../../work/agent-work-source';
+import { roleOf } from './agent-role';
 import { decideCommand } from './decide-command';
 import { readEarlier } from './earlier-entries';
 import { resolveTaskLink } from './paperclip-task-link';
@@ -26,11 +29,14 @@ import { PaperclipWorkWrites } from './paperclip-work-writes';
 import { replyCommand } from './reply-command';
 import { ReplyCache } from './reply-cache';
 import { isAvailable } from './responsible-agent';
+import { retryCommand } from './retry-command';
 import { startCommand } from './start-command';
 import { resumeTaskAgent, stopTask } from './task-actions';
 import { readDocument, readFile } from './task-contents';
 import { TaskReader } from './task-reader';
+import { searchTasks } from './task-search';
 import { TaskWatcher } from './task-watcher';
+import { UnsettledAttempts } from './unsettled-attempts';
 import { UploadedFiles } from './uploaded-files';
 import { WorkDelivery } from './work-delivery';
 import type { WorkPace } from './work-pace';
@@ -44,6 +50,7 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
   private readonly pulse = new WorkPulse();
   private readonly delivery = new WorkDelivery();
   private readonly uploads = new UploadedFiles();
+  private readonly attempts = new UnsettledAttempts();
 
   constructor(
     private readonly http: PaperclipWorkHttp,
@@ -56,9 +63,9 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
     signal: AbortSignal,
   ): Promise<void> {
     const reads = new PaperclipWorkReads(this.http, signal, new ReplyCache());
-    const reader = new TaskReader(reads, issueId);
-    const { pulse, pace } = this;
-    return new TaskWatcher({ reader, issueId, pulse, pace, listener }).run(signal);
+    const { pulse, pace, attempts } = this;
+    const reader = new TaskReader(reads, issueId, { completeMs: pace.completeMs, now: Date.now });
+    return new TaskWatcher({ reader, issueId, pulse, pace, attempts, listener }).run(signal);
   }
 
   earlier(ref: PaperclipWorkRef, before: string, signal: AbortSignal): Promise<AgentWorkPage> {
@@ -103,6 +110,15 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
     return this.waking(input.ref, () => resumeTaskAgent(input, reads, writes));
   }
 
+  retry(input: AgentWorkRetryOf<'paperclip'>, signal: AbortSignal): Promise<AgentWorkWrite<null>> {
+    const command = retryCommand(input, this.deps(signal));
+    return this.waking(input.ref, () => this.delivery.run(input.requestKey, command));
+  }
+
+  search(query: string, signal: AbortSignal): Promise<AgentWorkSearch> {
+    return searchTasks(this.reads(signal), query);
+  }
+
   async targets(signal: AbortSignal): Promise<PaperclipWorkTarget[]> {
     const reads = this.reads(signal);
     const companies = (await reads.companies()).filter(({ status }) => status !== 'archived');
@@ -114,6 +130,7 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
           id: agent.id,
           name: agent.name,
           paused: agent.status === 'paused',
+          role: roleOf(agent),
         })),
       })),
     );
@@ -127,11 +144,11 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
   }
 
   resolveLink(
-    _ref: PaperclipWorkRef,
+    ref: PaperclipWorkRef,
     path: string,
     signal: AbortSignal,
   ): Promise<PaperclipWorkRef | null> {
-    return resolveTaskLink(path, this.reads(signal));
+    return resolveTaskLink(path, ref, this.reads(signal));
   }
 
   private reads(signal: AbortSignal): PaperclipWorkReads {
@@ -143,6 +160,7 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
       reads: this.reads(signal),
       writes: new PaperclipWorkWrites(this.http, signal),
       uploads: this.uploads,
+      attempts: this.attempts,
     };
   }
 

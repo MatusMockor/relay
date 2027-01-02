@@ -1,23 +1,73 @@
 import type { PaperclipClient } from './paperclip-client';
+import { isClosedIssue } from './paperclip-endings';
+import { type ClosedIssues, findClosedIssues, readOpenIssues } from './paperclip-issue-lookup';
 import type { PaperclipIssue } from './paperclip-schemas';
 
 export const ISSUES_FULL_INTERVAL_MS = 5 * 60_000;
-const FULL_LIMIT = 1_000;
 const RECENT_LIMIT = 100;
-const MAX_PAGES = 5;
+
+type IssuesById = ReadonlyMap<string, PaperclipIssue>;
+
+export interface IssueReading {
+  readonly issues: readonly PaperclipIssue[];
+  readonly unresolved: ReadonlySet<string>;
+}
 
 interface KnownIssues {
-  readonly byId: ReadonlyMap<string, PaperclipIssue>;
+  readonly byId: IssuesById;
   readonly absent: ReadonlySet<string>;
+  readonly unreached: ReadonlySet<string>;
   readonly fullyReadAt: number;
 }
 
-const meetsKnown = (
-  recent: readonly PaperclipIssue[],
-  known: ReadonlyMap<string, PaperclipIssue>,
-): boolean =>
+interface Wanted {
+  readonly client: PaperclipClient;
+  readonly companyId: string;
+  readonly ids: readonly string[];
+}
+
+interface Settled {
+  readonly byId: IssuesById;
+  readonly unknown: readonly string[];
+  readonly unresolved: readonly string[];
+  readonly coverage: ClosedIssues['coverage'];
+}
+
+const byIdOf = (...lists: readonly Iterable<PaperclipIssue>[]): IssuesById =>
+  new Map(lists.flatMap((list) => [...list]).map((issue) => [issue.id, issue]));
+
+const meetsKnown = (recent: readonly PaperclipIssue[], known: IssuesById): boolean =>
   recent.length < RECENT_LIMIT ||
   recent.some(({ id, updatedAt }) => known.get(id)?.updatedAt === updatedAt);
+
+const isSettled = (id: string, open: ReadonlySet<string>, byId: IssuesById): boolean =>
+  open.has(id) || isClosedIssue(byId.get(id)?.status);
+
+const withoutUnreached = ({ byId, unreached }: KnownIssues): IssuesById =>
+  new Map([...byId].filter(([id]) => !unreached.has(id)));
+
+const settle = async (
+  { client, companyId, ids }: Wanted,
+  open: readonly PaperclipIssue[],
+  known: IssuesById,
+  absent: ReadonlySet<string>,
+): Promise<Settled> => {
+  const seen = new Set(open.map(({ id }) => id));
+  const byId = byIdOf(known.values(), open);
+  const unsure = ids.filter((id) => !absent.has(id) && !isSettled(id, seen, byId));
+  if (unsure.length === 0) {
+    return { byId, unknown: [], unresolved: [], coverage: 'full' };
+  }
+  const isDeep = unsure.some((id) => !byId.has(id));
+  const { issues, coverage } = await findClosedIssues(client, companyId, unsure, isDeep);
+  const settled = byIdOf(byId.values(), issues);
+  return {
+    byId: settled,
+    unknown: unsure.filter((id) => !settled.has(id)),
+    unresolved: coverage === 'full' ? [] : unsure.filter((id) => !isSettled(id, seen, settled)),
+    coverage,
+  };
+};
 
 export class PaperclipIssueBook {
   private readonly known = new Map<string, KnownIssues>();
@@ -25,26 +75,47 @@ export class PaperclipIssueBook {
   async read(
     client: PaperclipClient,
     companyId: string,
-    wanted: readonly string[],
+    ids: readonly string[],
     now: Date,
-  ): Promise<readonly PaperclipIssue[]> {
-    if (wanted.length === 0) {
-      return [];
+  ): Promise<IssueReading> {
+    if (ids.length === 0) {
+      return { issues: [], unresolved: new Set() };
     }
+    const wanted: Wanted = { client, companyId, ids: [...new Set(ids)] };
     const known = this.known.get(companyId);
     if (known === undefined || now.getTime() - known.fullyReadAt >= ISSUES_FULL_INTERVAL_MS) {
-      return this.readFully(client, companyId, wanted, now);
+      return this.readFully(wanted, now);
     }
-    const recent = await client.newestIssues(companyId, RECENT_LIMIT);
-    const byId = new Map([...known.byId.values(), ...recent].map((issue) => [issue.id, issue]));
+    const recent = await client.openIssues(companyId, RECENT_LIMIT);
     if (!meetsKnown(recent, known.byId)) {
-      return this.readFully(client, companyId, wanted, now);
+      return this.readFully(wanted, now);
     }
-    if (wanted.some((id) => !byId.has(id) && !known.absent.has(id))) {
-      return this.readFully(client, companyId, wanted, now);
+    const { unknown, unresolved, coverage, ...settled } = await settle(
+      wanted,
+      recent,
+      withoutUnreached(known),
+      known.absent,
+    );
+    const byId = byIdOf(known.byId.values(), settled.byId.values());
+    const isCertain = coverage !== 'failed';
+    const isEveryOpenRead = recent.length < RECENT_LIMIT;
+    if (unknown.length > 0 && isCertain && !isEveryOpenRead) {
+      return this.readFully(wanted, now);
     }
-    this.known.set(companyId, { ...known, byId });
-    return [...byId.values()];
+    const absent = isCertain ? new Set([...known.absent, ...unknown]) : known.absent;
+    const missing = new Set(coverage === 'full' ? unknown : []);
+    const unreached = new Set(
+      [...known.unreached, ...unknown].filter(
+        (id) => !missing.has(id) && !isClosedIssue(byId.get(id)?.status),
+      ),
+    );
+    this.known.set(companyId, { ...known, byId, absent, unreached });
+    const open = new Set(recent.map(({ id }) => id));
+    const unsure = [...unreached, ...(isEveryOpenRead ? unresolved : unknown)];
+    return {
+      issues: [...byId.values()],
+      unresolved: new Set(unsure.filter((id) => !isSettled(id, open, byId))),
+    };
   }
 
   keepOnly(companyIds: ReadonlySet<string>): void {
@@ -55,24 +126,23 @@ export class PaperclipIssueBook {
       });
   }
 
-  private async readFully(
-    client: PaperclipClient,
-    companyId: string,
-    wanted: readonly string[],
-    now: Date,
-  ): Promise<readonly PaperclipIssue[]> {
-    const byId = new Map<string, PaperclipIssue>();
-    for (let page = 0; page < MAX_PAGES; page += 1) {
-      const issues = await client.newestIssues(companyId, FULL_LIMIT, page * FULL_LIMIT);
-      issues.forEach((issue) => {
-        byId.set(issue.id, issue);
-      });
-      if (issues.length < FULL_LIMIT || wanted.every((id) => byId.has(id))) {
-        break;
-      }
-    }
-    const absent = new Set(wanted.filter((id) => !byId.has(id)));
-    this.known.set(companyId, { byId, absent, fullyReadAt: now.getTime() });
-    return [...byId.values()];
+  private async readFully(wanted: Wanted, now: Date): Promise<IssueReading> {
+    const { client, companyId, ids } = wanted;
+    const before = this.known.get(companyId)?.byId ?? new Map<string, PaperclipIssue>();
+    const open = await readOpenIssues(client, companyId, ids);
+    const { byId, unknown, coverage } = await settle(wanted, open, new Map(), new Set());
+    const remembered = unknown.flatMap((id) => before.get(id) ?? []);
+    const result = coverage === 'full' ? byId : byIdOf(byId.values(), remembered);
+    const absent = new Set(coverage === 'failed' ? [] : unknown);
+    const unresolved = new Set(
+      unknown.filter((id) => coverage !== 'full' && !isClosedIssue(result.get(id)?.status)),
+    );
+    this.known.set(companyId, {
+      byId: result,
+      absent,
+      unreached: unresolved,
+      fullyReadAt: now.getTime(),
+    });
+    return { issues: [...result.values()], unresolved };
   }
 }

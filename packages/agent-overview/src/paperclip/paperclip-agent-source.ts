@@ -1,12 +1,14 @@
 import type { AgentRun, PaperclipAgentConfig } from '@relay/shared/domain';
 import type { AgentSource, AgentSourceReading } from '../core/agent-source';
 import { isWithinWindow } from '../core/shown-window';
-import { PaperclipClient } from './paperclip-client';
+import { LIVE_LIMIT, PaperclipClient } from './paperclip-client';
 import { connectPaperclip, type PaperclipConnectorOptions } from './paperclip-connector';
 import { PaperclipIssueBook } from './paperclip-issue-book';
+import { PaperclipReviewRounds } from './paperclip-review-rounds';
 import { PaperclipRunHistory } from './paperclip-run-history';
-import { finishedAt, toPaperclipRuns } from './paperclip-run-mapper';
+import { toPaperclipRuns } from './paperclip-run-mapper';
 import type { PaperclipCompany } from './paperclip-schemas';
+import { endedAt } from './paperclip-endings';
 
 export interface PaperclipAgentSourceOptions extends PaperclipConnectorOptions {
   readonly config: PaperclipAgentConfig;
@@ -17,6 +19,7 @@ export class PaperclipAgentSource implements AgentSource {
   readonly kind = 'paperclip';
   private readonly history = new PaperclipRunHistory();
   private readonly issues = new PaperclipIssueBook();
+  private readonly reviews = new PaperclipReviewRounds();
 
   constructor(private readonly options: PaperclipAgentSourceOptions) {}
 
@@ -28,12 +31,15 @@ export class PaperclipAgentSource implements AgentSource {
       const companyIds = new Set(companies.map(({ id }) => id));
       this.history.keepOnly(companyIds);
       this.issues.keepOnly(companyIds);
+      this.reviews.keepOnly(companyIds);
       const readings = await Promise.all(
         companies.map((company) => this.readCompany(client, company)),
       );
+      const limited = readings.some(({ isComplete }) => !isComplete);
       return {
         runs: readings.flatMap(({ runs }) => runs),
-        detail: readings.every(({ isComplete }) => isComplete) ? null : 'Zoznam je skrátený.',
+        detail: limited ? 'Zoznam je skrátený.' : null,
+        limited,
       };
     } finally {
       link.close();
@@ -45,7 +51,7 @@ export class PaperclipAgentSource implements AgentSource {
     company: PaperclipCompany,
   ): Promise<{ runs: AgentRun[]; isComplete: boolean }> {
     const now = this.options.now?.() ?? new Date();
-    const [cards, live, history, agents] = await Promise.all([
+    const [waiting, live, history, agents] = await Promise.all([
       client.waitingCards(company.id),
       client.liveRuns(company.id),
       this.history.read(client, company.id, now),
@@ -53,21 +59,26 @@ export class PaperclipAgentSource implements AgentSource {
     ]);
     const finished = await this.history.follow(client, company.id, live);
     const shown = finished.filter((run) =>
-      isWithinWindow({ state: 'failed', updatedAt: finishedAt(run) }, now),
+      isWithinWindow({ state: 'failed', updatedAt: endedAt(run) }, now),
     );
     const issueIds = [...live, ...shown].flatMap(({ issueId }) => (issueId ? [issueId] : []));
-    const issues = await this.issues.read(client, company.id, issueIds, now);
+    const { issues, unresolved } = await this.issues.read(client, company.id, issueIds, now);
     const runs = toPaperclipRuns(
       {
         company,
-        cards,
+        cards: waiting.cards,
         live,
         finished,
         issues,
+        unresolvedIssues: unresolved,
+        reviews: this.reviews.follow(company.id, waiting),
         agentNames: new Map(agents.map((agent) => [agent.id, agent.name])),
       },
       { webUrl: this.options.config.webUrl, now },
     );
-    return { runs, isComplete: history.isComplete };
+    const isUnsure = issueIds.some((id) => unresolved.has(id));
+    const isComplete =
+      waiting.isComplete && history.isComplete && live.length < LIVE_LIMIT && !isUnsure;
+    return { runs, isComplete };
   }
 }

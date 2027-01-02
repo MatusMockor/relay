@@ -1,4 +1,6 @@
 import type { AgentWorkDecision, AgentWorkDetail } from '@relay/shared';
+import { moveAfterDecision } from '../series/after-decision';
+import { markItemDecided } from '../series/series-store';
 import type { OpenedWork } from '../work-context';
 import { outcomeOf, outcomeOfRepeat } from '../write/write-outcome';
 import type { DecisionAttempt } from './decision-drafts';
@@ -26,6 +28,7 @@ export const followDecided = ({ work, watcher }: OpenedWork, requestId: string):
 
 export const markDecided = ({ work }: OpenedWork, requestId: string): void => {
   setDecision(work, requestId, { kind: 'done' });
+  markItemDecided(work);
 };
 
 const deliver = async (
@@ -44,6 +47,7 @@ const deliver = async (
   }
   if (outcome.kind === 'done') {
     markDecided(opened, requestId);
+    await moveAfterDecision(opened, requestId);
     return;
   }
   setDecision(

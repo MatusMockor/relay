@@ -1,6 +1,8 @@
 import type { Clock, Logger } from '@relay/engine';
 import type { EventHub, TimerHandle, Timers } from '@relay/local-runtime';
 import {
+  type AgentRunOpenRequest,
+  type AgentSourceKind,
   mostRestrictiveDelivery,
   type NotificationPolicy,
   type NotificationPreferences,
@@ -17,6 +19,8 @@ export interface MailNotification {
   readonly body: string;
   readonly threadId: ThreadId | null;
   readonly conversation?: ConversationOpenTarget;
+  readonly agentRun?: AgentRunOpenRequest;
+  readonly agentSources?: readonly AgentSourceKind[];
 }
 
 export interface NotificationPresenter {

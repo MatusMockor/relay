@@ -1,14 +1,20 @@
 import { MAX_AGENT_WORK_TEXT } from '@relay/shared';
-import { Button } from '@relay/ui';
 import type { ReactNode } from 'react';
+import { ActButton } from '../ActButton';
+import { meaningOf } from '../press/meaning';
 import { useOpenedWork } from '../work-context';
+import { type UnsentText, useUnsentText } from '../write/use-unsent-text';
+import { finishReason, keepReasonAsMessage } from './reason-draft';
 import { UnsureWork } from './UnsureWork';
 import { patchWorkComposer, type WorkComposerState } from './work-composer-store';
 import { isTooLong } from './work-target';
 
-const STALE_TEXT = 'Požiadavka sa medzitým zmenila alebo už nečaká. Text ostal tu.';
+const UNSENT_TITLE = 'Správa sa neodoslala';
+const KEPT_TEXT = 'Text ostal tu.';
+const STALE_TEXT = 'Požiadavka sa medzitým zmenila alebo už nečaká.';
 
-const unsentText = (reason: string): string => `Správa sa neodoslala: ${reason}`;
+const staleText = ({ send }: WorkComposerState, unsentText: UnsentText): string =>
+  `${send.kind === 'failed' ? unsentText(UNSENT_TITLE, send.message) : STALE_TEXT} ${KEPT_TEXT}`;
 
 function Warning({ text, children }: { readonly text: string; readonly children: ReactNode }) {
   return (
@@ -22,6 +28,7 @@ function Warning({ text, children }: { readonly text: string; readonly children:
 export interface WorkComposerNoticeProps {
   readonly state: WorkComposerState;
   readonly stale: boolean;
+  readonly changed: boolean;
   readonly elsewhere: boolean;
   readonly closedReason: string | null;
   readonly canResend: boolean;
@@ -31,12 +38,14 @@ export interface WorkComposerNoticeProps {
 export function WorkComposerNotice({
   state,
   stale,
+  changed,
   elsewhere,
   closedReason,
   canResend,
   onResend,
 }: WorkComposerNoticeProps) {
   const { work } = useOpenedWork();
+  const unsentText = useUnsentText();
   const { send, lostFiles } = state;
   if (send.kind === 'uncertain') {
     return (
@@ -52,23 +61,30 @@ export function WorkComposerNotice({
   }
   if (stale && send.kind !== 'sending') {
     return (
-      <Warning
-        text={send.kind === 'failed' ? `${unsentText(send.message)} ${STALE_TEXT}` : STALE_TEXT}
-      >
-        <Button
+      <Warning text={staleText(state, unsentText)}>
+        <ActButton
+          meaning={meaningOf('discard', state.note)}
           onClick={() => {
-            patchWorkComposer(work, { note: null });
+            finishReason(work);
+          }}
+        >
+          Zahodiť
+        </ActButton>
+        <ActButton
+          meaning={meaningOf('keep', state.note)}
+          onClick={() => {
+            keepReasonAsMessage(work);
           }}
         >
           Nechať ako správu
-        </Button>
+        </ActButton>
       </Warning>
     );
   }
   if (send.kind === 'failed') {
-    return (
+    return changed ? null : (
       <p className="cm-bad" role="alert">
-        {unsentText(send.message)}
+        {unsentText(UNSENT_TITLE, send.message)}
       </p>
     );
   }
@@ -84,13 +100,14 @@ export function WorkComposerNotice({
       <Warning
         text={`Prílohy sa po reštarte nezachovali, pridaj ich znova: ${lostFiles.join(', ')}.`}
       >
-        <Button
+        <ActButton
+          meaning={meaningOf('lost', lostFiles)}
           onClick={() => {
             patchWorkComposer(work, { lostFiles: [] });
           }}
         >
           Rozumiem
-        </Button>
+        </ActButton>
       </Warning>
     );
   }

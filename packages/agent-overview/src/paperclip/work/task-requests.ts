@@ -201,6 +201,7 @@ export const toRequests = (task: PaperclipTask): AgentWorkRequest[] => {
   return [
     ...task.interactions.filter(({ status }) => status === 'pending').map(toInteractionRequest),
     ...task.approvals.filter(({ status }) => status === 'pending').map(toApprovalRequest),
+    ...task.decisions.open.map(({ id, title }) => elsewhere(`decision:${id}`, title)),
     ...(isMyReview(task) ? [review(task)] : []),
   ];
 };

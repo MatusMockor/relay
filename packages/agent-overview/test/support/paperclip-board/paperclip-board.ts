@@ -3,8 +3,10 @@ import type {
   BoardAgent,
   BoardApproval,
   BoardComment,
+  BoardDecision,
   BoardDocument,
   BoardFile,
+  BoardHold,
   BoardInteraction,
   BoardIssue,
   BoardRun,
@@ -30,9 +32,13 @@ export class PaperclipBoard {
   readonly files: BoardFile[] = [];
   readonly interactions: BoardInteraction[] = [];
   readonly approvals: BoardApproval[] = [];
+  readonly decisions: BoardDecision[] = [];
+  readonly pausedTrees = new Set<string>();
   readonly runs: BoardRun[] = [];
   readonly wakes: BoardWake[] = [];
   repeatsAnchor = true;
+  skipsWakes: string | null = null;
+  readonly searchedTooOften = new Set<string>();
   private ticks = 0;
 
   now(): string {
@@ -118,6 +124,7 @@ export class PaperclipBoard {
       sha256: createHash('sha256').update(bytes).digest('hex'),
       createdByAgentId: null,
       createdByUserId: ME,
+      createdAt: this.now(),
       bytes,
       ...patch,
     };
@@ -140,6 +147,7 @@ export class PaperclipBoard {
       result: null,
     };
     this.interactions.push(interaction);
+    this.touch(issueId);
     return interaction;
   }
 
@@ -158,6 +166,21 @@ export class PaperclipBoard {
     return approval;
   }
 
+  addDecision(issueId: string, patch: Partial<BoardDecision> = {}): BoardDecision {
+    const decision: BoardDecision = {
+      id: randomUUID(),
+      companyId: BOARD_COMPANY_ID,
+      originIssueId: issueId,
+      title: 'Ktorého dodávateľa vybrať?',
+      body: 'Obaja majú rovnakú cenu.',
+      status: 'open',
+      createdAt: this.now(),
+      ...patch,
+    };
+    this.decisions.push(decision);
+    return decision;
+  }
+
   addRun(issueId: string, patch: Partial<BoardRun> = {}): BoardRun {
     const at = this.now();
     const run: BoardRun = {
@@ -171,11 +194,62 @@ export class PaperclipBoard {
       ...patch,
     };
     this.runs.push(run);
+    this.touchOwned(run);
     return run;
+  }
+
+  hold(run: BoardRun, patch: Partial<BoardHold> = {}): void {
+    const issue = this.issue(run.issueId);
+    if (issue === undefined) {
+      return;
+    }
+    issue.executionBlocker = {
+      recoveryActionId: randomUUID(),
+      runId: run.id,
+      cause: 'legacy_execution_requires_reconciliation',
+      canRetry: run.status !== 'cancelled',
+      canContinue: false,
+      ...patch,
+    };
+    issue.activeRecoveryAction = { ownerType: 'board', status: 'active' };
+    this.touch(issue.id);
+  }
+
+  strand(run: BoardRun): void {
+    const issue = this.issue(run.issueId);
+    if (issue === undefined) {
+      return;
+    }
+    issue.status = 'blocked';
+    issue.unblockDescriptor = null;
+    issue.blockerAttention = {
+      state: 'needs_attention',
+      blockingTreeLive: false,
+      unresolvedBlockerCount: 0,
+    };
+    issue.activeRecoveryAction = {
+      ownerType: 'board',
+      status: 'active',
+      cause: 'stranded_assigned_issue',
+      evidence: { latestRunId: run.id, latestRunStatus: run.status },
+    };
+    this.touch(issue.id);
+  }
+
+  settleHold(issue: BoardIssue): void {
+    issue.status = 'blocked';
+    issue.activeRecoveryAction = null;
+    this.touch(issue.id);
   }
 
   issue(reference: string): BoardIssue | undefined {
     return this.issues.find(({ id, identifier }) => id === reference || identifier === reference);
+  }
+
+  endRun(run: BoardRun, status: string): void {
+    run.status = status;
+    run.finishedAt = this.now();
+    this.touchOwned(run);
   }
 
   isStalled({ id, status, assigneeUserId, executionState }: BoardIssue): boolean {
@@ -212,6 +286,12 @@ export class PaperclipBoard {
     const issue = this.issue(issueId);
     if (issue !== undefined) {
       issue.updatedAt = at;
+    }
+  }
+
+  private touchOwned({ issueId, agentId }: BoardRun): void {
+    if (this.issue(issueId)?.assigneeAgentId === agentId) {
+      this.touch(issueId);
     }
   }
 }

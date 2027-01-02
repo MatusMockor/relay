@@ -32,6 +32,25 @@ export interface BoardIssue {
   createdAt: string;
   startedAt: string | null;
   updatedAt: string;
+  blockerAttention?: { state: string; blockingTreeLive: boolean; unresolvedBlockerCount?: number };
+  executionBlocker?: BoardHold | null;
+  activeRecoveryAction?: BoardRecovery | null;
+  unblockDescriptor?: { owner: BoardPrincipal; action: string } | null;
+}
+
+export interface BoardRecovery {
+  ownerType: string;
+  status: string;
+  cause?: string;
+  evidence?: { latestRunId: string; latestRunStatus: string };
+}
+
+export interface BoardHold {
+  recoveryActionId: string | null;
+  runId: string | null;
+  cause: string;
+  canRetry: boolean;
+  canContinue: boolean;
 }
 
 export interface BoardComment {
@@ -69,6 +88,7 @@ export interface BoardFile {
   sha256: string;
   createdByAgentId: string | null;
   createdByUserId: string | null;
+  createdAt: string;
   bytes: Buffer;
 }
 
@@ -93,6 +113,16 @@ export interface BoardApproval {
   updatedAt: string;
 }
 
+export interface BoardDecision {
+  id: string;
+  companyId: string;
+  originIssueId: string | null;
+  title: string;
+  body: string;
+  status: string;
+  createdAt: string;
+}
+
 export interface BoardRun {
   id: string;
   issueId: string;
@@ -102,12 +132,17 @@ export interface BoardRun {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+  errorCode?: string;
+  execution?: { phase: string; recoveryOwner: string | null };
+  retryOfRunId?: string | null;
 }
 
 export interface BoardAgent {
   id: string;
   name: string;
   status: string;
+  role?: string;
+  title?: string | null;
 }
 
 export interface BoardWake {

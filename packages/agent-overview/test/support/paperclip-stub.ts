@@ -9,6 +9,8 @@ export const AGENT_ID = ROBIN_ID;
 export const issueId = (index: number) =>
   `44444444-4444-4444-8444-${String(index).padStart(12, '0')}`;
 
+const CLOSED = new Set(['done', 'cancelled']);
+
 type StubRun = Readonly<Record<string, unknown>> & { readonly issueId?: string | null };
 
 const withContext = ({ issueId, ...run }: StubRun) => ({ ...run, contextSnapshot: { issueId } });
@@ -31,10 +33,14 @@ export class PaperclipStub {
   cards: unknown[] = [];
   cardPageSize = 100;
   readonly issueStatuses = new Map<string, string>();
+  blockerAttention: unknown = undefined;
   status = 200;
   runStatus = 200;
   readonly board = new PaperclipBoard();
   readonly tasks = new BoardServer(this.board);
+  readonly recoveringIssues = new Set<string>();
+  readonly resolvedByReading: string[] = [];
+  searchStatus = 200;
   private server: StubServer | null = null;
 
   async start(): Promise<this> {
@@ -44,6 +50,10 @@ export class PaperclipStub {
       this.hosts.add(request.headers.host);
       if (this.status !== 200) {
         sendJson(response, this.status, { error: 'refused' });
+        return;
+      }
+      if (url.pathname.endsWith('/search') && !url.searchParams.has('q')) {
+        this.sendClosed(url, response);
         return;
       }
       void this.tasks.serve(request, url, bytes, response).then((isServed) => {
@@ -94,13 +104,45 @@ export class PaperclipStub {
     sendJson(response, 200, this.body(url));
   }
 
+  private withStatus(url: URL) {
+    const statuses = url.searchParams.get('status')?.split(',');
+    return this.issues().filter(({ status }) => statuses?.includes(status) ?? true);
+  }
+
+  private sendClosed(url: URL, response: ServerResponse): void {
+    if (this.searchStatus !== 200) {
+      sendJson(response, this.searchStatus, { error: 'Search rate limit exceeded' });
+      return;
+    }
+    const offset = Number(url.searchParams.get('offset') ?? 0);
+    const end = offset + Number(url.searchParams.get('limit') ?? 20);
+    const found = this.withStatus(url);
+    sendJson(response, 200, {
+      results: found.slice(offset, end).map((issue) => ({ id: issue.id, type: 'issue', issue })),
+      hasMore: found.length > end,
+    });
+  }
+
+  private listIssues(url: URL) {
+    const offset = Number(url.searchParams.get('offset') ?? 0);
+    const limit = Number(url.searchParams.get('limit') ?? 500);
+    const page = this.withStatus(url).slice(offset, offset + limit);
+    page
+      .filter(({ id, status }) => CLOSED.has(status) && this.recoveringIssues.delete(id))
+      .forEach(({ id }) => {
+        this.resolvedByReading.push(id);
+      });
+    return page;
+  }
+
   private issues() {
     const ids = [...this.live, ...this.finished].flatMap(({ issueId: id }) => (id ? [id] : []));
     return [...new Set([...this.changedIssues, ...ids])].map((id) => ({
       id,
       title: `Úloha ${String(Number(id.slice(-12)))}`,
-      identifier: null,
+      identifier: `ACM-${String(Number(id.slice(-12)))}`,
       status: this.issueStatuses.get(id) ?? 'in_progress',
+      blockerAttention: this.blockerAttention,
       updatedAt: this.changedIssues.includes(id) ? 'later' : 'earlier',
     }));
   }
@@ -121,8 +163,7 @@ export class PaperclipStub {
       }));
     }
     if (resource === 'issues') {
-      const offset = Number(url.searchParams.get('offset') ?? 0);
-      return this.issues().slice(offset, offset + Number(url.searchParams.get('limit') ?? 500));
+      return this.listIssues(url);
     }
     if (resource === 'attention') {
       const start = Number(url.searchParams.get('cursor') ?? 0);

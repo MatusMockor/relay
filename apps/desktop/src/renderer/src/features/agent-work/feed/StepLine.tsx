@@ -1,6 +1,6 @@
 import type { AgentWorkStep } from '@relay/shared';
 import { cx, Icon, type StrokeIconName } from '@relay/ui';
-import { useId } from 'react';
+import { memo, useId, useMemo } from 'react';
 import { summaryOf } from './step-summary';
 
 const ICON: Readonly<Record<AgentWorkStep['state'], StrokeIconName>> = {
@@ -23,7 +23,7 @@ function StepIcon({ state }: Pick<AgentWorkStep, 'state'>) {
   );
 }
 
-function StepDetail({ step }: { readonly step: AgentWorkStep }) {
+const StepDetail = memo(function StepDetail({ step }: { readonly step: AgentWorkStep }) {
   return (
     <li>
       <span className="aw-step">
@@ -38,7 +38,7 @@ function StepDetail({ step }: { readonly step: AgentWorkStep }) {
       )}
     </li>
   );
-}
+});
 
 export function WorkingLine() {
   return (
@@ -57,7 +57,7 @@ export interface StepLineProps {
 
 export function StepLine({ steps, expanded, onToggle }: StepLineProps) {
   const listId = useId();
-  const { state, label, hasMore } = summaryOf(steps);
+  const { state, label, hasMore } = useMemo(() => summaryOf(steps), [steps]);
   return (
     <div className="aw-steps">
       <div className="aw-step">

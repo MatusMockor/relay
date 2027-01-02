@@ -101,7 +101,7 @@ describe('T3AgentSource', () => {
     });
     const snapshot = await readSource(sourceWith());
     expect(snapshot.runs).toHaveLength(5);
-    expect(snapshot.detail).toBe('Zoznam je skrátený.');
+    expect(snapshot).toMatchObject({ limited: true, detail: null });
   });
 
   it('reuses the MCP session and opens a new one after a server restart', async () => {
@@ -136,6 +136,48 @@ describe('T3AgentSource', () => {
       sourceWith(credentials({ expiresAt: '2026-01-04T00:00:00.000Z' })),
     );
     expect(snapshot.detail).toContain('Prihlásenie do T3 Code vyprší');
+  });
+
+  it('names the hour when the sign-in expires today', async () => {
+    const expiresAt = '2026-01-02T10:05:00.000Z';
+    const { detail } = await readSource(sourceWith(credentials({ expiresAt })));
+    const time = new Date(expiresAt).toLocaleTimeString('sk-SK', {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+    expect(detail).toBe(`Prihlásenie do T3 Code vyprší dnes o ${time}.`);
+  });
+
+  it('tells apart how the finished work ended', async () => {
+    stub.environments.set('env-own', {
+      label: 'own',
+      status: 'reachable',
+      threads: [
+        thread('beží', 'running'),
+        thread('čaká', 'waiting', { waitingForInput: true }),
+        thread('hotové', 'completed'),
+        thread('prerušené', 'interrupted'),
+        thread('zrušené', 'cancelled'),
+        thread('vrátené', 'rolled_back'),
+        thread('spadlo', 'failed'),
+      ],
+    });
+    const { runs, limited } = await readSource(sourceWith());
+    expect(limited).toBe(false);
+    expect(Object.fromEntries(runs.map(({ title, ending }) => [title, ending]))).toEqual({
+      beží: null,
+      čaká: null,
+      hotové: 'finished',
+      prerušené: 'interrupted',
+      zrušené: 'cancelled',
+      vrátené: 'cancelled',
+      spadlo: null,
+    });
+    expect(runs.find(({ title }) => title === 'čaká')?.need).toEqual({
+      kind: 'other',
+      text: null,
+      expiresAt: null,
+    });
   });
 
   it('is offline when the server does not answer', async () => {

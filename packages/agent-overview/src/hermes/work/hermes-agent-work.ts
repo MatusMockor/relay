@@ -1,6 +1,7 @@
 import type {
   AgentWorkDocument,
   AgentWorkPage,
+  AgentWorkSearch,
   AgentWorkUpload,
   AgentWorkWrite,
   HermesWorkRef,
@@ -21,19 +22,22 @@ import { HermesDecisions } from './hermes-decisions';
 import { HermesHistory } from './hermes-history';
 import { readProfiles } from './hermes-profiles';
 import { HermesReplies } from './hermes-replies';
+import { HermesSearch } from './hermes-search';
 import { HermesSessionWriter } from './hermes-session-writer';
 import { HermesStarts } from './hermes-starts';
+import type { StoredTurns } from './hermes-stored-messages';
 import { HermesStops } from './hermes-stops';
 import { isRefusal } from './hermes-work-errors';
 import { OpenConversations } from './open-conversations';
 import { OwnerActs } from './owner-acts';
-import type { UnrunCommands } from './unrun-commands';
+import type { CommandFailures } from './command-failures';
 
 export interface HermesAgentWorkOptions {
   readonly connector: HermesConnector;
   readonly timing: WatchTiming;
   readonly now: () => Date;
-  readonly unrun: UnrunCommands;
+  readonly commands: CommandFailures;
+  readonly turns: StoredTurns;
 }
 
 export class HermesAgentWork implements AgentWorkSource<'hermes'> {
@@ -46,18 +50,20 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
   private readonly decisions: HermesDecisions;
   private readonly stops: HermesStops;
   private readonly starts: HermesStarts;
+  private readonly finder: HermesSearch;
 
   constructor(private readonly options: HermesAgentWorkOptions) {
     this.writer = new HermesSessionWriter(options.connector);
-    this.history = new HermesHistory(this.writer, options.unrun);
+    this.history = new HermesHistory(this.writer, options.commands);
     this.replies = new HermesReplies(this.writer);
     this.decisions = new HermesDecisions(this.writer);
     this.stops = new HermesStops(this.writer);
     this.starts = new HermesStarts(this.writer);
+    this.finder = new HermesSearch(this.writer);
   }
 
   watch(ref: HermesWorkRef, listener: AgentWorkListener, signal: AbortSignal): Promise<void> {
-    const { connector, timing, now, unrun } = this.options;
+    const { connector, timing } = this.options;
     const watch = new ConversationWatch(
       connector,
       ref,
@@ -69,8 +75,7 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
       },
       signal,
       timing,
-      now,
-      unrun,
+      this.options,
     );
     if (this.acts.take(ref)) {
       watch.engage();
@@ -104,6 +109,14 @@ export class HermesAgentWork implements AgentWorkSource<'hermes'> {
 
   resumeAgent(): Promise<void> {
     return Promise.reject(unsupportedWork());
+  }
+
+  retry(): Promise<AgentWorkWrite<null>> {
+    return Promise.reject(unsupportedWork());
+  }
+
+  search(query: string, signal: AbortSignal): Promise<AgentWorkSearch> {
+    return this.finder.search(query, signal);
   }
 
   targets(signal: AbortSignal): Promise<HermesWorkTarget[]> {

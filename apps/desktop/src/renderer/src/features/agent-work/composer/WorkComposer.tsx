@@ -1,22 +1,27 @@
 import type { AgentWorkDetail } from '@relay/shared';
 import { cx, Icon, IconButton } from '@relay/ui';
 import { useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { ComposerArea } from '../../messenger/composer/ComposerArea';
 import { ActButton } from '../ActButton';
-import type { WorkState } from '../live/work-state';
+import { meaningOf } from '../press/meaning';
+import { isCurrent, type WorkState } from '../live/work-state';
 import { useOpenedWork } from '../work-context';
 import { canResend, resendWork, settleIfDelivered, submitWork } from './deliver-work';
-import { NoteLine } from './NoteLine';
+import { ChosenAnswers } from './ChosenAnswers';
 import { NOTE_WORDS } from './note-words';
+import { keepReasonsOf, leaveReason } from './reason-draft';
 import { ReplyMeaning } from './ReplyMeaning';
 import { StopButton } from './StopButton';
 import { isSentElsewhere, missingFilesOf } from './sent-work';
+import { useLeaveFinishedReason } from './use-leave-finished-reason';
 import { type FilesMode, useWorkFiles } from './use-work-files';
 import { patchWorkComposer, useWorkComposer, type WorkComposerState } from './work-composer-store';
 import {
   canDeliver,
   chosenLabels,
   hasDraft,
+  holdsGoneReason,
   isNoteStale,
   isOnlySourceChanged,
   isReplyChanged,
@@ -44,12 +49,16 @@ const filesModeOf = (state: WorkComposerState, detail: AgentWorkDetail): FilesMo
     : 'closed';
 };
 
+const isEmpty = (state: WorkComposerState): boolean =>
+  state.note === null && state.send.kind === 'idle' && !hasDraft(state);
+
 export interface WorkComposerProps {
   readonly detail: AgentWorkDetail;
   readonly problem: WorkState['problem'];
+  readonly fresh: WorkState['fresh'];
 }
 
-export function WorkComposer({ detail, problem }: WorkComposerProps) {
+export function WorkComposer({ detail, problem, fresh }: WorkComposerProps) {
   const opened = useOpenedWork();
   const { work } = opened;
   const state = useWorkComposer(work);
@@ -59,13 +68,22 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
   const elsewhere = isSentElsewhere(state, detail);
   const filesMode = filesModeOf(state, detail);
   const files = useWorkFiles(filesMode);
-  const shown = { detail, problem };
+  const shown = { detail, problem, fresh };
   const words = note === null ? null : NOTE_WORDS[note.purpose];
   const label = words?.placeholder ?? placeholderOf(detail);
   const closedReason = note === null && !detail.reply.allowed ? detail.reply.reason : null;
   useEffect(() => {
     settleIfDelivered(opened, detail);
   }, [detail, opened, send]);
+  useEffect(() => {
+    if (isCurrent({ problem, fresh })) {
+      keepReasonsOf(
+        work,
+        detail.requests.map(({ id }) => id),
+      );
+    }
+  }, [detail.requests, fresh, problem, work]);
+  useLeaveFinishedReason(area, note);
   const unseen = note === null && replyKey === null && hasDraft(state);
   useEffect(() => {
     if (unseen) {
@@ -75,7 +93,7 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
 
   const stop =
     detail.stopKey === null ? null : (
-      <StopButton stopKey={detail.stopKey} disabled={problem !== null} />
+      <StopButton stopKey={detail.stopKey} runs={detail.workingRuns} disabled={!isCurrent(shown)} />
     );
   if (closedReason !== null && state.text === '' && send.kind === 'idle') {
     return (
@@ -89,8 +107,12 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
   const submit = () => {
     void submitWork(opened, shown);
   };
+  const changed = send.kind !== 'sending' && !elsewhere && isReplyChanged(state, detail);
+  const leavable = note !== null && unlocked && !holdsGoneReason(state, detail);
   const leaveNote = () => {
-    patchWorkComposer(work, { note: null });
+    flushSync(() => {
+      leaveReason(work);
+    });
     area.current?.focus();
   };
   return (
@@ -98,6 +120,7 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
       className={cx(
         'cm-cmp',
         send.kind === 'uncertain' && 'unsure',
+        isEmpty(state) && 'aw-idle',
         files.drop?.active === true && 'aw-drop',
       )}
       {...files.drop?.handlers}
@@ -105,6 +128,7 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
       <WorkComposerNotice
         state={state}
         stale={isNoteStale(note, detail)}
+        changed={changed}
         elsewhere={elsewhere}
         closedReason={closedReason}
         canResend={canResend(state, shown)}
@@ -112,18 +136,12 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
           void resendWork(opened, shown);
         }}
       />
-      {words === null ? null : (
-        <NoteLine
-          words={words}
-          chosen={chosenLabels(note, detail)}
-          disabled={!unlocked}
-          onCancel={leaveNote}
-        />
-      )}
+      <ChosenAnswers labels={chosenLabels(note, detail)} />
       {note === null && closedReason === null ? (
         <ReplyMeaning
+          replyKey={detail.replyKey}
           notice={detail.replyNotice}
-          changed={send.kind !== 'sending' && !elsewhere && isReplyChanged(state, detail)}
+          changed={changed}
           moved={isOnlySourceChanged(state, detail)}
           onSeen={() => {
             patchWorkComposer(work, { replyKey: detail.replyKey });
@@ -141,10 +159,14 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
           readOnly={!unlocked}
           onPaste={files.onPaste}
           onText={(text) => {
-            patchWorkComposer(work, { text, send: { kind: 'idle' } });
+            patchWorkComposer(work, {
+              text,
+              replyKey: note === null ? (replyKey ?? detail.replyKey) : replyKey,
+              send: { kind: 'idle' },
+            });
           }}
           onSubmit={submit}
-          onCancel={note === null || !unlocked ? undefined : leaveNote}
+          onCancel={leavable ? leaveNote : undefined}
         />
       </div>
       {note === null ? (
@@ -165,6 +187,7 @@ export function WorkComposer({ detail, problem }: WorkComposerProps) {
         ) : null}
         {stop}
         <ActButton
+          meaning={meaningOf('send', note?.purpose, note?.requestId, detail.replyKey)}
           variant="primary"
           className="cm-send"
           title="Odoslať (Enter)"

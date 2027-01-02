@@ -5,10 +5,17 @@ import { type FilterOption, filterOptions } from './filter-options';
 interface OpenList {
   readonly anchor: AnchorRect;
   readonly query: string;
-  readonly active: number;
+  readonly active: string | null;
 }
 
 const MOVES: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
+
+const indexAfter = (active: number, move: number, count: number): number => {
+  if (active < 0) {
+    return move > 0 ? 0 : count - 1;
+  }
+  return (active + move + count) % count;
+};
 
 const isPlain = ({ altKey, ctrlKey, metaKey }: KeyboardEvent): boolean =>
   !altKey && !ctrlKey && !metaKey;
@@ -23,14 +30,16 @@ export const useFilterList = (
   const [list, setList] = useState<OpenList | null>(null);
   const isOpen = list !== null;
   const shown = filterOptions(options, list?.query ?? '');
+  const active = shown.findIndex((option) => option.value === list?.active);
   const place = (): AnchorRect | null => field.current?.getBoundingClientRect() ?? null;
   const show = (query: string) => {
     const anchor = place();
     if (anchor === null) {
       return;
     }
-    const chosen = query === '' ? options.findIndex((option) => option.value === value) : 0;
-    setList({ anchor, query, active: Math.max(0, chosen) });
+    const offered = filterOptions(options, query);
+    const chosen = query === '' ? offered.find((option) => option.value === value) : undefined;
+    setList({ anchor, query, active: (chosen ?? offered[0])?.value ?? null });
   };
   const close = () => {
     setList(null);
@@ -42,8 +51,9 @@ export const useFilterList = (
     close();
     onChange(option.value);
   };
-  const setActive = (active: number) => {
-    setList((current) => current && { ...current, active });
+  const setActive = (index: number) => {
+    const next = shown[index]?.value ?? null;
+    setList((current) => current && { ...current, active: next });
   };
   useLayoutEffect(() => {
     if (!isOpen && document.activeElement === input.current) {
@@ -76,15 +86,15 @@ export const useFilterList = (
     const move = MOVES[event.key];
     if (move !== undefined && list !== null && shown.length > 0) {
       event.preventDefault();
-      setActive((list.active + move + shown.length) % shown.length);
+      setActive(indexAfter(active, move, shown.length));
       return true;
     }
     if (event.key === 'Enter' && list !== null) {
       event.preventDefault();
-      pick(shown[list.active]);
+      pick(shown[active]);
       return true;
     }
     return false;
   };
-  return { field, input, list, shown, show, close, pick, setActive, onKey };
+  return { field, input, list, active, shown, show, close, pick, setActive, onKey };
 };

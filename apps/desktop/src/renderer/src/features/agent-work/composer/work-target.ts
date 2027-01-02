@@ -1,7 +1,9 @@
 import { type AgentWorkDecision, type AgentWorkDetail, MAX_AGENT_WORK_TEXT } from '@relay/shared';
-import type { WorkState } from '../live/work-state';
+import { isCurrent, type WorkState } from '../live/work-state';
 import type { WorkComposerState } from './work-composer-store';
 import type { WorkNote } from './work-drafts';
+
+export type ShownWork = Pick<WorkState, 'detail' | 'problem' | 'fresh'>;
 
 export const decisionFrom = ({ purpose, optionIds }: WorkNote, text: string): AgentWorkDecision => {
   if (purpose === 'return') {
@@ -14,6 +16,11 @@ export const decisionFrom = ({ purpose, optionIds }: WorkNote, text: string): Ag
 
 export const isNoteStale = (note: WorkNote | null, detail: AgentWorkDetail): boolean =>
   note !== null && !detail.requests.some(({ id }) => id === note.requestId);
+
+export const holdsGoneReason = (
+  { note, text }: Pick<WorkComposerState, 'note' | 'text'>,
+  detail: AgentWorkDetail,
+): boolean => isNoteStale(note, detail) && text.trim() !== '';
 
 export const chosenLabels = (note: WorkNote | null, detail: AgentWorkDetail): readonly string[] => {
   const request = detail.requests.find(({ id }) => id === note?.requestId);
@@ -52,9 +59,9 @@ export const isOnlySourceChanged = (
 
 export const canDeliver = (
   state: WorkComposerState,
-  { detail, problem }: Pick<WorkState, 'detail' | 'problem'>,
+  { detail, problem, fresh }: ShownWork,
 ): boolean =>
-  problem === null &&
+  isCurrent({ problem, fresh }) &&
   detail !== null &&
   hasContent(state) &&
   !isTooLong(state) &&

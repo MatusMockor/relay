@@ -5,11 +5,14 @@ import {
   AgentOverviewEventSchema,
   type AgentOverviewSetup,
   type AgentRun,
+  type AgentRunOpenRequest,
+  AgentRunOpenRequestSchema,
   type AgentSignInInput,
   type AgentSignInState,
   type AgentSignInStatus,
   type AgentSourceSnapshot,
   EMPTY_AGENT_OVERVIEW_CONFIG,
+  NO_RUN_FACTS,
   type SignInAgentSource,
 } from '@relay/shared';
 import {
@@ -24,6 +27,7 @@ import { createSourceSetupHandlers } from '../../../main/handlers/source-setup-h
 const SIGNED_OUT: AgentSignInState = { status: 'signedOut', expiresAt: null };
 
 export const agentRun = (input: Partial<AgentRun> & Pick<AgentRun, 'source' | 'id'>): AgentRun => ({
+  ...NO_RUN_FACTS,
   title: input.id,
   state: 'working',
   project: null,
@@ -41,6 +45,7 @@ export const agentSnapshot = (
   status: 'ok',
   detail: null,
   runs: [],
+  limited: false,
   checkedAt: '2026-12-29T10:00:00.000Z',
   ...input,
 });
@@ -68,6 +73,7 @@ export class AgentBridgeStub {
   readonly signIns: AgentSignInInput[] = [];
   private readonly viewers = new Set<IpcStreamHandlers<AgentOverviewEvent>>();
   private readonly followers = new Set<IpcStreamHandlers<AgentOverviewEvent>>();
+  private readonly openers = new Set<IpcStreamHandlers<AgentRunOpenRequest>>();
   private readonly sources = createSourceSetupHandlers({
     chat: { services: { connections: { list: () => Promise.resolve(this.slackWorkspaces) } } },
     agentOverview: { setup: { read: () => Promise.resolve(this.setup) } },
@@ -79,6 +85,13 @@ export class AgentBridgeStub {
     subscribe: (channel, handlers, ..._args) => {
       if (!channel.startsWith('local.agents.')) {
         return () => undefined;
+      }
+      if (channel === 'local.agents.openRequested') {
+        const opener = handlers as unknown as IpcStreamHandlers<AgentRunOpenRequest>;
+        this.openers.add(opener);
+        return () => {
+          this.openers.delete(opener);
+        };
       }
       const listeners = channel === 'local.agents.view' ? this.viewers : this.followers;
       const listener = handlers as unknown as IpcStreamHandlers<AgentOverviewEvent>;
@@ -93,6 +106,10 @@ export class AgentBridgeStub {
     return this.viewers.size;
   }
 
+  get awaitingOpens(): number {
+    return this.openers.size;
+  }
+
   get following(): number {
     return this.followers.size;
   }
@@ -101,6 +118,13 @@ export class AgentBridgeStub {
     const parsed = AgentOverviewEventSchema.parse(event);
     [...this.viewers, ...this.followers].forEach((listener) => {
       listener.onEvent(parsed);
+    });
+  }
+
+  requestOpen(request: AgentRunOpenRequest): void {
+    const parsed = AgentRunOpenRequestSchema.parse(request);
+    this.openers.forEach((opener) => {
+      opener.onEvent(parsed);
     });
   }
 
@@ -152,10 +176,14 @@ export class AgentBridgeStub {
     return this.setup;
   }
 
-  setStatus(source: SignInAgentSource, status: AgentSignInStatus): void {
+  setStatus(
+    source: SignInAgentSource,
+    status: AgentSignInStatus,
+    expiresAt: string | null = null,
+  ): void {
     this.setup = {
       ...this.setup,
-      signIn: { ...this.setup.signIn, [source]: { status, expiresAt: null } },
+      signIn: { ...this.setup.signIn, [source]: { status, expiresAt } },
     };
   }
 }

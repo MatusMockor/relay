@@ -11,18 +11,23 @@ import {
   type PaperclipComment,
   PaperclipCommentSchema,
   PaperclipCommentsSchema,
+  PaperclipDecisionsSchema,
   PaperclipDocumentSchema,
   PaperclipDocumentsSchema,
   PaperclipInteractionsSchema,
+  PaperclipSearchSchema,
   PaperclipSessionSchema,
   PaperclipTaskAgentsSchema,
   PaperclipTaskIssueSchema,
   PaperclipTaskLiveRunsSchema,
   PaperclipTaskRunsSchema,
+  PaperclipTreeStateSchema,
 } from './paperclip-work-schemas';
 import type { ReplyCache } from './reply-cache';
+import { DECISION_PAGE } from './task-decisions';
 
 export const COMMENT_PAGE = 100;
+const SEARCH_LIMIT = 50;
 
 export class PaperclipWorkReads {
   constructor(
@@ -39,8 +44,29 @@ export class PaperclipWorkReads {
     return this.read(`/api/companies/${companyId}/agents`, PaperclipTaskAgentsSchema);
   }
 
-  issue(reference: string) {
-    return this.read(`/api/issues/${encodeSegment(reference)}`, PaperclipTaskIssueSchema);
+  search(companyId: string, query: string) {
+    const params = new URLSearchParams({ q: query, limit: String(SEARCH_LIMIT) });
+    return this.read(
+      `/api/companies/${companyId}/search?${params.toString()}`,
+      PaperclipSearchSchema,
+    );
+  }
+
+  openDecisions(companyId: string) {
+    const params = new URLSearchParams({ status: 'open', limit: String(DECISION_PAGE) });
+    return this.read(
+      `/api/companies/${companyId}/decisions?${params.toString()}`,
+      PaperclipDecisionsSchema,
+    );
+  }
+
+  async isTreePaused(issueId: string): Promise<boolean> {
+    const path = `/api/issues/${issueId}/tree-control/state`;
+    return (await this.read(path, PaperclipTreeStateSchema)).activePauseHold !== null;
+  }
+
+  issue(issueId: string) {
+    return this.read(`/api/issues/${issueId}`, PaperclipTaskIssueSchema);
   }
 
   async comments(issueId: string, before?: string): Promise<PaperclipComment[]> {

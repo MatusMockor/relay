@@ -1,6 +1,7 @@
-import { messageTimeLabel } from '@relay/client';
+import { describeWhen } from '@relay/client';
 import type { AgentSignInState, SignInAgentSource } from '@relay/shared';
 import { Button } from '@relay/ui';
+import type { ReactNode } from 'react';
 import type { AgentOverviewClient } from '../../agents/agent-overview-client';
 import { SOURCE_NAME } from '../../agents/source-meta';
 import { useAppContext } from '../../../data/hooks/services-context';
@@ -11,12 +12,15 @@ export interface SignedInRowProps {
   readonly client: AgentOverviewClient;
   readonly source: SignInAgentSource;
   readonly state: AgentSignInState;
+  readonly children?: ReactNode;
 }
 
 const describe = ({ expiresAt }: AgentSignInState, now: Date): string =>
-  expiresAt === null ? 'Prihlásené' : `Prihlásené, platí do ${messageTimeLabel(expiresAt, now)}`;
+  expiresAt === null
+    ? 'Prihlásené'
+    : `Prihlásené, vyprší ${describeWhen(new Date(expiresAt), now).phrase}`;
 
-export function SignedInRow({ client, source, state }: SignedInRowProps) {
+export function SignedInRow({ client, source, state, children }: SignedInRowProps) {
   const { now } = useAppContext();
   const action = useSetupAction();
   return (
@@ -24,6 +28,7 @@ export function SignedInRow({ client, source, state }: SignedInRowProps) {
       title="Prihlásenie"
       description={action.failure ?? describe(state, now?.() ?? new Date())}
     >
+      {children}
       <Button
         aria-label={`Odhlásiť ${SOURCE_NAME[source]}`}
         disabled={action.pending}

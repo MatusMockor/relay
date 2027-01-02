@@ -1,8 +1,11 @@
 import type { AgentWorkRequest } from '@relay/shared';
 import { type ReactNode, useEffect } from 'react';
 import { useOpenedWork } from '../work-context';
+import { useUnsentText } from '../write/use-unsent-text';
 import { followDecided } from './decide';
 import { type DecisionState, useDecision } from './decision-store';
+import { CancelReason, ReasonTitle } from './ReasonBar';
+import { useRequestActions } from './use-request-actions';
 import { UnsureDecisionActs, UnsureDecisionText } from './UnsureDecision';
 
 const PROGRESS: Readonly<Partial<Record<DecisionState['kind'], string>>> = {
@@ -20,8 +23,10 @@ export interface RequestBarProps {
 
 export function RequestBar({ request, label, blocked, text, children }: RequestBarProps) {
   const opened = useOpenedWork();
+  const unsentText = useUnsentText();
   const { id } = request;
   const state = useDecision(opened.work, id);
+  const { note, busy, cancel } = useRequestActions(id, blocked);
   const progress = PROGRESS[state.kind];
   const decided = state.kind === 'done';
   useEffect(() => (decided ? followDecided(opened, id) : undefined), [decided, id, opened]);
@@ -29,14 +34,20 @@ export function RequestBar({ request, label, blocked, text, children }: RequestB
     state.kind === 'uncertain' ? (
       <UnsureDecisionActs state={state} requestId={id} blocked={blocked} />
     ) : (
-      children
+      <>
+        {children}
+        {note === null ? null : <CancelReason note={note} disabled={busy} onCancel={cancel} />}
+      </>
     );
   return (
-    <section className="aw-bar" aria-label={label}>
+    <section className="aw-bar" aria-label={label} data-request={id}>
       <div className="aw-bar-t">
         {text}
+        {note === null ? null : <ReasonTitle note={note} />}
         {state.kind === 'failed' ? (
-          <p className="cm-bad" role="alert">{`Nepodarilo sa odoslať: ${state.message}`}</p>
+          <p className="cm-bad" role="alert">
+            {unsentText('Nepodarilo sa odoslať', state.message)}
+          </p>
         ) : null}
         {state.kind === 'uncertain' ? <UnsureDecisionText state={state} request={request} /> : null}
       </div>
@@ -45,7 +56,9 @@ export function RequestBar({ request, label, blocked, text, children }: RequestB
           {progress}
         </span>
       )}
-      {acts === undefined ? null : <div className="aw-bar-f">{acts}</div>}
+      {children === undefined && state.kind !== 'uncertain' ? null : (
+        <div className="aw-bar-f">{acts}</div>
+      )}
     </section>
   );
 }

@@ -10,7 +10,7 @@ import { closeNewWork } from '../open-new-work';
 import { AvailabilityNote } from '../source/AvailabilityNote';
 import { ConnectAction } from '../source/ConnectAction';
 import type { WorkSources } from '../source/use-work-sources';
-import { isReadyToSend, UNCHECKED, useNewWorkStore } from '../state/new-work-store';
+import { askFor, isReadyToSend, UNCHECKED, useNewWorkStore } from '../state/new-work-store';
 import { UncertainNotice } from '../UncertainNotice';
 import { useStartShortcut } from '../use-start-shortcut';
 import { WorkFooter } from '../WorkFooter';
@@ -20,7 +20,7 @@ import { AgentTargetFields } from './AgentTargetFields';
 import { whyNotRepeat } from './repeat-limit';
 import { openOverview, useAgentStart } from './use-agent-start';
 import { useAgentTarget } from './use-agent-target';
-import { PAUSED_NOTE, REPLACED, WORK_COPY } from './work-copy';
+import { GONE, PAUSED_NOTE, REPLACED, WORK_COPY } from './work-copy';
 
 export interface AgentPaneProps {
   readonly source: AgentWorkSourceKind;
@@ -35,8 +35,11 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
   const state = useNewWorkStore();
   const { phase } = state;
   const availability = sources.availability[source];
-  const choice = useAgentTarget(source, sources.targets);
-  const actions = useAgentStart(client, sources.retry);
+  const choice = useAgentTarget(source, sources.targets[source].data);
+  const reread = () => {
+    sources.retry(source);
+  };
+  const actions = useAgentStart(client, reread);
   const copy = WORK_COPY[source];
   const reachable = availability.kind === 'ready' || availability.kind === 'loading';
   const sending = phase.kind === 'sending';
@@ -50,7 +53,8 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
     }
   };
   useStartShortcut(shortcut, start);
-  const { replaced } = choice;
+  const { replaced, gone } = choice;
+  const asking = uncertain === null && !sending && (replaced || gone);
   const closed = uncertain === null ? null : whyNotRepeat(state.attempt, replaced, lostFiles);
   const paused = source === 'paperclip' && choice.agent?.paused === true;
   return (
@@ -61,19 +65,24 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
           choice={choice}
           loading={availability.kind === 'loading'}
           disabled={sending || uncertain !== null}
+          onChosen={() => {
+            if (state.asked?.source === source) {
+              askFor(null);
+            }
+          }}
         />
+      ) : null}
+      {asking ? (
+        <p className="nw-bad" role="status">
+          {replaced ? REPLACED.choose(SOURCE_NAME[source]) : GONE[source]}
+        </p>
+      ) : null}
+      {phase.kind === 'failed' ? (
+        <p className="nw-bad" role="alert">{`${copy.failed} ${phase.message}`}</p>
       ) : null}
       <WorkText placeholder={copy.placeholder} maxLength={MAX_AGENT_WORK_TEXT}>
         <WorkFiles />
       </WorkText>
-      {phase.kind === 'failed' ? (
-        <p className="nw-bad" role="alert">{`${copy.failed} ${phase.message}`}</p>
-      ) : null}
-      {uncertain === null && !sending && replaced ? (
-        <p className="nw-bad" role="status">
-          {REPLACED.choose(SOURCE_NAME[source])}
-        </p>
-      ) : null}
       {uncertain !== null && closed !== null ? (
         <UncertainNotice
           phase={{ ...uncertain, message: closed, check: UNCHECKED }}
@@ -92,7 +101,7 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
         />
       )}
       <AvailabilityNote source={source} availability={availability} />
-      {uncertain === null && reachable ? (
+      {uncertain === null && reachable && !asking ? (
         <p className="lch-note">{paused ? PAUSED_NOTE : copy.note}</p>
       ) : null}
       <WorkFooter cancelLabel={uncertain === null ? 'Zrušiť' : 'Zavrieť'} onCancel={closeNewWork}>
@@ -119,8 +128,8 @@ export function AgentPane({ source, client, sources, shortcut }: AgentPaneProps)
           <ConnectAction
             source={source}
             availability={availability}
-            checking={sources.checking}
-            onRetry={sources.retry}
+            checking={sources.checking(source)}
+            onRetry={reread}
           />
         )}
         {uncertain === null && reachable ? (

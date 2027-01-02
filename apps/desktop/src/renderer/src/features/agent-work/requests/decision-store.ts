@@ -45,8 +45,10 @@ const store = createDraftStore<Decisions, DecisionDraft>({
   fromDraft,
 });
 
+export const decisionsOf = (work: AgentWorkRef): Decisions => store.of(agentWorkKeyOf(work));
+
 export const decisionOf = (work: AgentWorkRef, requestId: string): DecisionState =>
-  store.of(agentWorkKeyOf(work))[requestId] ?? IDLE;
+  decisionsOf(work)[requestId] ?? IDLE;
 
 export const useDecisions = (work: AgentWorkRef): Decisions => store.use(agentWorkKeyOf(work));
 

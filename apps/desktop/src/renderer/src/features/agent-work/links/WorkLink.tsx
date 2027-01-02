@@ -2,6 +2,7 @@ import { agentWorkKeyOf } from '@relay/shared';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { openAgentWork } from '../../mail/navigation';
+import { useSourceKeyOf } from '../live/work-store';
 import { useOpenedWork } from '../work-context';
 import { documentKeyOf } from './work-path';
 
@@ -12,8 +13,9 @@ export interface WorkLinkProps {
 
 export function WorkLink({ path, children }: WorkLinkProps) {
   const { work, client } = useOpenedWork();
+  const sourceKey = useSourceKeyOf(work);
   const { data } = useQuery({
-    queryKey: ['agent-work', 'link', agentWorkKeyOf(work), path],
+    queryKey: ['agent-work', 'link', sourceKey, agentWorkKeyOf(work), path],
     queryFn: () => client.resolveLink(work, path),
     enabled: work.source === 'paperclip',
     networkMode: 'always',

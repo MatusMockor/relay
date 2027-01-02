@@ -10,11 +10,17 @@ import {
   AgentWorkRefSchema,
   type AgentWorkReplyInput,
   type AgentWorkResumeInput,
+  type AgentWorkRetryInput,
+  type AgentWorkSearch,
+  type AgentWorkSearchInput,
+  type AgentWorkSourceKind,
   type AgentWorkStartInput,
   type AgentWorkStopInput,
   type AgentWorkTargets,
+  type AgentWorkTargetsInput,
   type AgentWorkWrite,
   type ApiErrorBody,
+  NO_WORK_FACTS,
 } from '@relay/shared';
 import {
   type IpcInvokeChannel,
@@ -58,6 +64,7 @@ export const agentWorkDetail = (input: Partial<AgentWorkDetail> = {}): AgentWork
   replyKey: 'open',
   replyNotice: null,
   acceptsFiles: true,
+  ...NO_WORK_FACTS,
   ...input,
 });
 
@@ -69,6 +76,7 @@ interface Watcher {
 interface RecordedWrites {
   readonly reply: AgentWorkReplyInput[];
   readonly decide: AgentWorkDecisionInput[];
+  readonly retry: AgentWorkRetryInput[];
   readonly start: AgentWorkStartInput[];
   readonly stop: AgentWorkStopInput[];
   readonly resumeAgent: AgentWorkResumeInput[];
@@ -80,24 +88,35 @@ type Answers = {
 } & {
   readonly earlier: (input: { readonly ref: AgentWorkRef; readonly before: string }) => unknown;
   readonly document: (input: { readonly ref: AgentWorkRef; readonly key: string }) => unknown;
-  readonly targets: () => unknown;
+  readonly targets: (input: AgentWorkTargetsInput) => unknown;
+  readonly search: (input: AgentWorkSearchInput) => unknown;
   readonly resolveLink: (input: { readonly ref: AgentWorkRef; readonly path: string }) => unknown;
 };
 
 export class AgentWorkBridgeStub {
-  page: AgentWorkPage = { entries: [], hasEarlier: false };
+  page: AgentWorkPage | Promise<AgentWorkPage> = { entries: [], hasEarlier: false };
   documents: Readonly<Record<string, AgentWorkDocument>> = {};
   links: Readonly<Record<string, AgentWorkRef>> = {};
   targets: AgentWorkTargets = { hermes: null, paperclip: null };
+  found: Readonly<Record<AgentWorkSourceKind, AgentWorkSearch | Promise<AgentWorkSearch>>> = {
+    hermes: { hits: [], complete: true },
+    paperclip: { hits: [], complete: true },
+  };
+  readonly searches: AgentWorkSearchInput[] = [];
+  targetsOf: ((source: AgentWorkSourceKind) => Promise<AgentWorkTargets>) | null = null;
   written: AgentWorkWrite<null> | Promise<AgentWorkWrite<null>> = { status: 'done', value: null };
   started: AgentWorkWrite<AgentWorkRef> | Promise<AgentWorkWrite<AgentWorkRef>> = {
     status: 'done',
     value: PAPERCLIP_WORK,
   };
   failure: ApiErrorBody | null = null;
+  refusedStart: ApiErrorBody | Promise<ApiErrorBody> | null = null;
+  reading: 'answers' | 'fails' = 'answers';
+  holdDetails = false;
   readonly writes: RecordedWrites = {
     reply: [],
     decide: [],
+    retry: [],
     start: [],
     stop: [],
     resumeAgent: [],
@@ -163,8 +182,16 @@ export class AgentWorkBridgeStub {
 
   private watch(watcher: Watcher): () => void {
     this.watchers.add(watcher);
+    if (this.reading === 'fails') {
+      queueMicrotask(() => {
+        watcher.handlers.onEvent({
+          type: 'problem',
+          problem: { code: 'offline', message: 'Zdroj neodpovedá.' },
+        });
+      });
+    }
     const detail = this.details.get(agentWorkKeyOf(watcher.ref));
-    if (detail !== undefined) {
+    if (detail !== undefined && this.reading === 'answers' && !this.holdDetails) {
       queueMicrotask(() => {
         if (this.watchers.has(watcher)) {
           watcher.handlers.onEvent({ type: 'detail', detail });
@@ -185,11 +212,32 @@ export class AgentWorkBridgeStub {
     const name = channel.slice(PREFIX.length) as keyof Answers;
     this.asked.push(name);
     this.record(name, parsed.data);
-    if (this.failure !== null) {
-      return { ok: false, error: this.failure };
+    const failure = (name === 'start' ? await this.refusedStart : null) ?? this.failure;
+    if (failure !== null) {
+      return { ok: false, error: failure };
     }
     const answer = this.answers[name] as (value: unknown) => unknown;
     return { ok: true, data: contract.output.parse(await answer(parsed.data)) };
+  }
+
+  private targetsFor(
+    source: AgentWorkSourceKind | undefined,
+  ): AgentWorkTargets | Promise<AgentWorkTargets> {
+    if (source === undefined) {
+      return this.targets;
+    }
+    return this.targetsOf?.(source) ?? this.targetsOnly(source);
+  }
+
+  private targetsOnly(source: AgentWorkSourceKind): AgentWorkTargets {
+    const { problems, sourceKeys } = this.targets;
+    return {
+      hermes: null,
+      paperclip: null,
+      [source]: this.targets[source],
+      problems: { [source]: problems?.[source] },
+      sourceKeys: { [source]: sourceKeys?.[source] },
+    };
   }
 
   private record(name: keyof Answers, input: unknown): void {
@@ -204,10 +252,15 @@ export class AgentWorkBridgeStub {
       return this.page;
     },
     document: ({ key }) => this.documents[key],
-    targets: () => this.targets,
+    targets: (input) => this.targetsFor(input?.source),
+    search: (input) => {
+      this.searches.push(input);
+      return this.found[input.source];
+    },
     resolveLink: ({ path }) => this.links[path] ?? null,
     reply: () => this.written,
     decide: () => this.written,
+    retry: () => this.written,
     start: () => this.started,
     stop: () => ({ ok: true }),
     resumeAgent: () => ({ ok: true }),

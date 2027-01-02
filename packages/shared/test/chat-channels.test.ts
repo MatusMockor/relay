@@ -3,6 +3,7 @@ import {
   ChatConversationIdSchema,
   MAX_CHAT_FILE_BYTES,
   MAX_CHAT_TEXT_LENGTH,
+  NO_RUN_FACTS,
   parseChatConversationId,
 } from '../src/domain';
 import { ipcInvokeChannels, ipcStreamChannels } from '../src/ipc';
@@ -166,7 +167,9 @@ describe('agent overview channels', () => {
     const { output } = ipcInvokeChannels['local.agents.snapshot'];
     const unsafe = { ...run, url: 'javascript:alert(1)' };
 
-    expect(output.parse([snapshot])).toEqual([snapshot]);
+    expect(output.parse([snapshot])).toEqual([
+      { ...snapshot, limited: false, runs: [{ ...run, ...NO_RUN_FACTS }] },
+    ]);
     expect(output.safeParse([{ ...snapshot, runs: [unsafe] }]).success).toBe(false);
     expect(output.safeParse([{ ...snapshot, status: 'unknown' }]).success).toBe(false);
   });

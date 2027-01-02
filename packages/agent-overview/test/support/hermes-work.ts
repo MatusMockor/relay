@@ -86,12 +86,17 @@ export class WatchedConversation {
   }
 }
 
-export const hermesWork = (stub: HermesStub, lifetime = new AbortController().signal) =>
+export const hermesWork = (
+  stub: HermesStub,
+  lifetime = new AbortController().signal,
+  now = () => new Date(),
+) =>
   createHermesWork({
     config: { baseUrl: stub.url, signInProvider: 'sample' },
     transport: new NodeHttpTransport(),
     session: new HermesSession(hermesCredentials({ baseUrl: stub.url })),
     lifetime,
+    now,
     timing: TIMING,
   });
 

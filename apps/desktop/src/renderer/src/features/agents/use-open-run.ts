@@ -17,7 +17,6 @@ export const useOpenRun = (): ((run: AgentRun) => void) => {
       if (run.work !== null) {
         openAgentWork(run.work);
         setUi({ agentRunKey: runKeyOf(run) });
-        markRunOpened(run, now?.() ?? new Date());
         return;
       }
       if (run.url === null) {

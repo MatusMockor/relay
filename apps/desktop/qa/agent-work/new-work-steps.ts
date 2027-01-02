@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import type { Locator } from 'playwright';
-import { LAUNCHER, SOURCES } from '../app/names';
+import { SOURCES } from '../app/names';
 import { openAllAgents } from '../app/places';
 import { closeLayers } from '../app/layers';
 import { takeThemed } from '../capture/themed-shots';
@@ -15,12 +14,11 @@ import {
   tile,
   workText,
 } from './new-work-dialog';
+import { pickProject } from './pick-project';
 import type { WorkContext } from './work-context';
 import { SENT } from './work-texts';
 import { composer, main, openRunsOf, WORK } from './work-view';
 import { PAUSED_AGENT, PROFILE, READY_AGENT } from './work-world';
-
-const PROJECT = 'Ukážkový projekt';
 
 const giveTask = async (context: WorkContext): Promise<void> => {
   const { agents, page } = context;
@@ -28,7 +26,7 @@ const giveTask = async (context: WorkContext): Promise<void> => {
   const dialog = await openNewWork(page);
   assert.ok(await tile(dialog, SOURCES.paperclip).isChecked(), 'the current source is chosen');
   await assertNoWrites(context, async () => {
-    await pickAgent(dialog, `${PAUSED_AGENT.name} (pozastavený)`);
+    await pickAgent(dialog, PAUSED_AGENT.name);
     await dialog.getByText(NEW_WORK.paused).waitFor();
     await pickAgent(dialog, READY_AGENT.name);
     await workText(dialog).fill(SENT.task);
@@ -89,18 +87,6 @@ const startTalk = async (context: WorkContext): Promise<void> => {
   talk.writes('Plná záloha obsahuje všetko.');
   await main(page).getByText('Plná záloha obsahuje všetko.').waitFor();
   talk.completes();
-};
-
-const pickProject = async (dialog: Locator): Promise<void> => {
-  const project = dialog.getByRole('combobox', { name: LAUNCHER.project, exact: true });
-  const change = dialog.getByRole('button', { name: LAUNCHER.change, exact: true });
-  await change.or(project).first().waitFor();
-  if (await change.isVisible()) {
-    await change.click();
-  }
-  await project.click();
-  await project.fill(PROJECT);
-  await dialog.getByRole('option', { name: PROJECT }).click();
 };
 
 const startThread = async (context: WorkContext): Promise<void> => {

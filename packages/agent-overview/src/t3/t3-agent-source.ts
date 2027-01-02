@@ -36,8 +36,11 @@ const expiryWarning = (expiresAt: string, now: Date): string | null => {
   if (Date.parse(expiresAt) - now.getTime() > EXPIRY_WARNING_MS) {
     return null;
   }
-  const date = new Date(expiresAt).toLocaleDateString('sk-SK');
-  return `Prihlásenie do T3 Code vyprší ${date}.`;
+  const expiry = new Date(expiresAt);
+  const date = expiry.toLocaleDateString('sk-SK');
+  const time = expiry.toLocaleTimeString('sk-SK', { hour: 'numeric', minute: '2-digit' });
+  const moment = date === now.toLocaleDateString('sk-SK') ? `dnes o ${time}` : date;
+  return `Prihlásenie do T3 Code vyprší ${moment}.`;
 };
 
 export class T3AgentSource implements AgentSource {
@@ -89,9 +92,9 @@ export class T3AgentSource implements AgentSource {
       runs: [local, ...linked].flatMap((reading) => reading.runs),
       detail: joinDetails([
         unavailable.length === 0 ? null : `Nedostupné stroje: ${unavailable.join(', ')}.`,
-        isComplete ? null : 'Zoznam je skrátený.',
         expiryWarning(credentials.expiresAt, now),
       ]),
+      limited: !isComplete,
     };
   }
 

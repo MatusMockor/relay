@@ -4,6 +4,7 @@ import { create } from 'zustand';
 interface ShownRun {
   readonly source: AgentSourceKind | null;
   readonly key: string;
+  readonly order: readonly string[];
 }
 
 interface ShownRunState {
@@ -12,7 +13,7 @@ interface ShownRunState {
 
 export const useShownRunStore = create<ShownRunState>(() => ({ shown: null }));
 
-export const shownKeyIn =
+export const shownIn =
   (source: AgentSourceKind | null) =>
-  ({ shown }: ShownRunState): string | null =>
-    shown !== null && shown.source === source ? shown.key : null;
+  ({ shown }: ShownRunState): ShownRun | null =>
+    shown !== null && shown.source === source ? shown : null;
