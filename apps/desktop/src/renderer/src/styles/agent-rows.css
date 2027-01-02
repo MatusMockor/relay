@@ -31,6 +31,12 @@
 .run-quiet-critical {
   font-weight: var(--w-semibold);
 }
+.run-note-t[class*='run-quiet-'] {
+  flex-shrink: 0;
+}
+.run-note-t[class*='run-quiet-'] + .run-note-r {
+  flex-shrink: 1;
+}
 .ag-row .line:has(.run-note) .subj {
   max-width: 62%;
 }
@@ -61,6 +67,9 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.nx-acts + .run-aside {
+  margin-top: 10px;
+}
 .run-aside p {
   flex-basis: 100%;
   margin: 0;
@@ -78,7 +87,7 @@
   align-items: center;
   gap: 4px 12px;
   min-height: 36px;
-  padding: 4px 20px 4px 23px;
+  padding: 4px 20px 4px 13px;
   border-bottom: 1px solid var(--line-soft);
   color: var(--fg3);
   font-size: var(--fs-sm);
@@ -88,7 +97,20 @@
 }
 @container main (max-width: 600px) {
   .nx-news {
-    padding: 4px 12px 4px 8px;
+    padding: 4px 12px 4px 5px;
+  }
+  .ag-bar .nw-open span {
+    display: none;
+  }
+  .ag-row .line:has(.run-note) .subj {
+    max-width: 54%;
+  }
+  .ag-row .run-note-t {
+    flex-shrink: 0;
+    max-width: 100%;
+  }
+  .ag-row .run-note-t + .run-note-r {
+    flex-shrink: 1;
   }
 }
 .run-postponed svg {
