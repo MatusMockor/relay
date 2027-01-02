@@ -1,4 +1,4 @@
-import type { ThreadId } from '@relay/shared/domain';
+import type { AgentRunOpenRequest, ThreadId } from '@relay/shared/domain';
 import type { ConversationOpenTarget } from '@relay/shared/ipc';
 import type { MailNotification, NotificationPresenter } from './new-mail-notifier';
 
@@ -22,6 +22,7 @@ export class SystemNotificationPresenter implements NotificationPresenter {
     private readonly focusApp: () => void,
     private readonly openThread: (threadId: ThreadId) => void,
     private readonly openConversation: (target: ConversationOpenTarget) => void = () => undefined,
+    private readonly openAgentRun: (request: AgentRunOpenRequest) => void = () => undefined,
   ) {}
 
   show(notification: MailNotification): void {
@@ -44,7 +45,7 @@ export class SystemNotificationPresenter implements NotificationPresenter {
     native.show();
   }
 
-  private activate({ threadId, conversation }: MailNotification): void {
+  private activate({ threadId, conversation, agentRun }: MailNotification): void {
     this.focusApp();
     if (threadId !== null) {
       this.openThread(threadId);
@@ -52,6 +53,10 @@ export class SystemNotificationPresenter implements NotificationPresenter {
     }
     if (conversation !== undefined) {
       this.openConversation(conversation);
+      return;
+    }
+    if (agentRun !== undefined) {
+      this.openAgentRun(agentRun);
     }
   }
 

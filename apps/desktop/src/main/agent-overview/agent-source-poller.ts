@@ -2,13 +2,14 @@ import type { AgentSource, AgentSourceCollector } from '@relay/agent-overview';
 import type { TimerHandle, Timers } from '@relay/local-runtime';
 import type { AgentSourceKind, AgentSourceSnapshot } from '@relay/shared/domain';
 import { withLastKnownRuns } from './last-known-runs';
+import { type NextReading, nextReading } from './refresh-pace';
 
 export interface AgentSourcePollerDeps {
   readonly source: AgentSource;
   readonly collector: AgentSourceCollector;
   readonly timers: Timers;
   readonly now: () => Date;
-  readonly intervalMs: () => number;
+  readonly isVisible: () => boolean;
   readonly publish: (snapshot: AgentSourceSnapshot) => void;
 }
 
@@ -19,6 +20,8 @@ export class AgentSourcePoller {
   private latest: AgentSourceSnapshot | null = null;
   private running: Promise<AgentSourceSnapshot> | null = null;
   private timer: TimerHandle | null = null;
+  private failures = 0;
+  private fullReadAt = Number.NEGATIVE_INFINITY;
 
   constructor(private readonly deps: AgentSourcePollerDeps) {}
 
@@ -31,11 +34,7 @@ export class AgentSourcePoller {
   }
 
   refresh(): Promise<AgentSourceSnapshot> {
-    this.running ??= this.collect().finally(() => {
-      this.running = null;
-      this.schedule();
-    });
-    return this.running;
+    return this.run(() => this.collect());
   }
 
   async refreshAgain(): Promise<AgentSourceSnapshot> {
@@ -67,6 +66,25 @@ export class AgentSourcePoller {
   stop(): void {
     this.lifetime.abort();
     this.timer?.cancel();
+    this.deps.source.release?.();
+  }
+
+  private run(work: () => Promise<AgentSourceSnapshot>): Promise<AgentSourceSnapshot> {
+    this.running ??= work().finally(() => {
+      this.running = null;
+      this.schedule();
+    });
+    return this.running;
+  }
+
+  private async collectActive(): Promise<AgentSourceSnapshot> {
+    const { source, collector } = this.deps;
+    const read = (signal: AbortSignal) => source.readActive?.(signal) ?? source.read(signal);
+    const reading = await collector.collect({ kind: source.kind, read }, this.lifetime.signal);
+    if (this.lifetime.signal.aborted) {
+      return reading;
+    }
+    return reading.status === 'ok' ? this.accept(reading) : this.collect();
   }
 
   private async collect(): Promise<AgentSourceSnapshot> {
@@ -75,6 +93,8 @@ export class AgentSourcePoller {
     if (this.lifetime.signal.aborted) {
       return reading;
     }
+    this.fullReadAt = this.deps.now().getTime();
+    this.failures = reading.status === 'ok' ? 0 : this.failures + 1;
     return this.accept(reading);
   }
 
@@ -90,8 +110,22 @@ export class AgentSourcePoller {
     if (this.lifetime.signal.aborted) {
       return;
     }
-    this.timer = this.deps.timers.after(this.deps.intervalMs(), () => {
-      void this.refresh();
+    const next = this.next();
+    if (!next.keepsConnection) {
+      this.deps.source.release?.();
+    }
+    this.timer = this.deps.timers.after(next.delayMs, () => {
+      void (next.kind === 'full' ? this.refresh() : this.run(() => this.collectActive()));
+    });
+  }
+
+  private next(): NextReading {
+    return nextReading({
+      isVisible: this.deps.isVisible(),
+      canReadActive: this.deps.source.readActive !== undefined,
+      failures: this.failures,
+      sinceFullReadMs: this.deps.now().getTime() - this.fullReadAt,
+      latest: this.latest,
     });
   }
 }

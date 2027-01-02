@@ -13,6 +13,9 @@ export class AgentSourceError extends Error {
   }
 }
 
+export const isSignInRequired = (error: unknown): boolean =>
+  error instanceof AgentSourceError && error.status === 'signInRequired';
+
 export class ForbiddenCallError extends Error {
   constructor(call: string) {
     super(`Relay may only read agent services, refused: ${call}`);

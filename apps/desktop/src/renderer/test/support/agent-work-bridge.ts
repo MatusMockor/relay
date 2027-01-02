@@ -110,6 +110,7 @@ export class AgentWorkBridgeStub {
     value: PAPERCLIP_WORK,
   };
   failure: ApiErrorBody | null = null;
+  holdDetails = false;
   readonly writes: RecordedWrites = {
     reply: [],
     decide: [],
@@ -180,7 +181,7 @@ export class AgentWorkBridgeStub {
   private watch(watcher: Watcher): () => void {
     this.watchers.add(watcher);
     const detail = this.details.get(agentWorkKeyOf(watcher.ref));
-    if (detail !== undefined) {
+    if (detail !== undefined && !this.holdDetails) {
       queueMicrotask(() => {
         if (this.watchers.has(watcher)) {
           watcher.handlers.onEvent({ type: 'detail', detail });

@@ -4,6 +4,7 @@ import { type RightTab, setUi } from '../../state/ui-store';
 import { useSourceConnections } from '../connect/source-connection';
 import { openRight, selectFolder, selectScope } from '../mail/navigation';
 import { useAccountsModel } from '../mail/use-accounts-model';
+import { useNewWorkKey } from '../new-work/use-new-work-key';
 import { openSearchPalette } from '../search/search-actions';
 import { isSearchShortcut } from '../search/search-shortcut';
 import { isTyping, scopeForDigit } from './key-handlers';
@@ -32,6 +33,7 @@ const openTab = (digit: number, claim: Claim): boolean => {
 export const useModifierKeys = (): KeyStep => {
   const { accounts } = useAccountsModel();
   const sources = useSourcesState();
+  const newWorkKey = useNewWorkKey();
 
   const openSource = (digit: number, claim: Claim): boolean => {
     const folder = folderForDigit(digit, sources);
@@ -68,6 +70,9 @@ export const useModifierKeys = (): KeyStep => {
     }
     if (isSearchShortcut(event)) {
       claim(openSearchPalette);
+      return true;
+    }
+    if (newWorkKey(event, claim)) {
       return true;
     }
     if (mod && event.key === ',') {

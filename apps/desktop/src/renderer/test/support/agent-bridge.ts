@@ -106,6 +106,10 @@ export class AgentBridgeStub {
     return this.viewers.size;
   }
 
+  get awaitingOpens(): number {
+    return this.openers.size;
+  }
+
   get following(): number {
     return this.followers.size;
   }

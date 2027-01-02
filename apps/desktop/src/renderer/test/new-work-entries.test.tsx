@@ -2,11 +2,14 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AgentsView } from '../src/features/agents/AgentsView';
+import { ShortcutsSheet } from '../src/features/shortcuts/ShortcutsSheet';
 import { agentsFolder } from '../src/state/folders';
 import { useUiStore } from '../src/state/ui-store';
 import { newWorkFixture, resetNewWork, tap } from './support/new-work';
 import { renderAgents } from './support/render-agents';
 import { openHubPalette, pressEnter, renderSearchHub } from './support/search-hub';
+
+const SHORTCUT = { key: 'N', code: 'KeyN', ctrlKey: true, shiftKey: true };
 
 beforeEach(resetNewWork);
 afterEach(resetNewWork);
@@ -29,6 +32,25 @@ describe('places that open new work', () => {
     pressEnter(dialog);
 
     expect(useUiStore.getState().overlay).toEqual({ kind: 'newWork', source: 'paperclip' });
+  });
+
+  it('opens with its shortcut, but not above another window', async () => {
+    renderSearchHub({ folder: agentsFolder('paperclip'), withKeys: true });
+    await screen.findByRole('button', { name: 'Nová práca' });
+    fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN', ctrlKey: true });
+    expect(useUiStore.getState().overlay).toBeNull();
+    fireEvent.keyDown(document.body, SHORTCUT);
+    expect(useUiStore.getState().overlay).toEqual({ kind: 'newWork', source: 'paperclip' });
+
+    const palette = await openHubPalette();
+    fireEvent.keyDown(palette, SHORTCUT);
+    expect(useUiStore.getState().overlay).toEqual({ kind: 'palette' });
+  });
+
+  it('lists the shortcut in the help', () => {
+    renderAgents(<ShortcutsSheet />, { bridge: newWorkFixture().agents.bridge });
+
+    expect(screen.getByText('Nová práca').parentElement?.textContent).toBe('Nová prácaCtrl+⇧N');
   });
 
   it('is not offered when every agent source is hidden', async () => {

@@ -8,6 +8,8 @@ import { parseJson, parseReply } from '../../http/parse-reply';
 import { escapePath, type HermesAuthClient } from '../hermes-auth-client';
 import type { HermesSession } from '../hermes-session';
 import { hermesUrl } from '../hermes-url';
+import type { TurnRow } from '../turn-ending';
+import { HermesRowMetadataSchema } from './hermes-work-schemas';
 
 const PAGE = {
   limit: '200',
@@ -16,6 +18,7 @@ const PAGE = {
   inline_images: 'false',
   tool_preview_chars: '8192',
 };
+const LATEST = { ...PAGE, limit: '10', tool_preview_chars: '1' };
 const PARAMS = [...Object.keys(PAGE), 'profile', 'before_cursor'];
 
 const StoredMessageSchema = z.object({
@@ -25,6 +28,8 @@ const StoredMessageSchema = z.object({
   timestamp: z.number().nullish(),
   effect_disposition: z.string().nullish(),
   content: z.unknown(),
+  display_kind: z.string().nullish(),
+  display_metadata: HermesRowMetadataSchema,
 });
 export type StoredMessage = z.infer<typeof StoredMessageSchema>;
 
@@ -38,7 +43,14 @@ export interface StoredMessages {
   page(ref: HermesWorkRef, before: string | null, signal: AbortSignal): Promise<StoredPage>;
 }
 
-export class HermesStoredMessages implements StoredMessages {
+export interface StoredTurns {
+  latest(ref: HermesWorkRef, signal: AbortSignal): Promise<readonly TurnRow[] | null>;
+}
+
+const isShown = ({ role, content, display_kind: kind }: StoredMessage): boolean =>
+  role !== 'assistant' || Boolean(kind) || (content ?? '') !== '';
+
+export class HermesStoredMessages implements StoredMessages, StoredTurns {
   private readonly transport: HttpTransport;
 
   constructor(
@@ -55,27 +67,38 @@ export class HermesStoredMessages implements StoredMessages {
   }
 
   async page(ref: HermesWorkRef, before: string | null, signal: AbortSignal): Promise<StoredPage> {
+    const params = { ...PAGE, ...(before === null ? {} : { before_cursor: before }) };
+    return this.pageOf(await this.ask(ref, params, signal));
+  }
+
+  async latest(ref: HermesWorkRef, signal: AbortSignal): Promise<readonly TurnRow[] | null> {
+    const reply = await this.ask(ref, LATEST, signal);
+    return reply.status === 404 ? null : this.pageOf(reply).messages.filter(isShown);
+  }
+
+  private async ask(
+    ref: HermesWorkRef,
+    params: Readonly<Record<string, string>>,
+    signal: AbortSignal,
+  ): Promise<HttpReply> {
     const current = await this.session.current(this.config.baseUrl);
-    const reply = await this.read(ref, before, current.accessToken, signal);
+    const reply = await this.read(ref, params, current.accessToken, signal);
     if (reply.status !== 401) {
-      return this.pageOf(reply);
+      return reply;
     }
     const renewed = await this.session.renew(this.auth, current);
-    return this.pageOf(await this.read(ref, before, renewed.accessToken, signal));
+    return this.read(ref, params, renewed.accessToken, signal);
   }
 
   private read(
     { sessionId, profile }: HermesWorkRef,
-    before: string | null,
+    params: Readonly<Record<string, string>>,
     accessToken: string,
     signal: AbortSignal,
   ): Promise<HttpReply> {
     const path = `/api/sessions/${encodeSegment(sessionId)}/messages`;
     const url = hermesUrl(this.config.baseUrl, path);
-    url.search = new URLSearchParams({ ...PAGE, profile }).toString();
-    if (before !== null) {
-      url.searchParams.set('before_cursor', before);
-    }
+    url.search = new URLSearchParams({ ...params, profile }).toString();
     const headers = { authorization: `Bearer ${accessToken}` };
     return this.transport.send({ method: 'GET', url, headers, signal });
   }

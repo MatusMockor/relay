@@ -3,6 +3,8 @@ import { Kbd, Sheet } from '@relay/ui';
 import { ALT, MOD } from '../../lib/platform-keys';
 import { setUi } from '../../state/ui-store';
 import { MAIN_SOURCES } from '../keyboard/source-keys';
+import { NEW_WORK_KEYS } from '../new-work/new-work-shortcut';
+import { NEW_WORK_TITLE } from '../new-work/open-new-work';
 import { UNIFIED_G } from '../shell/split-keys';
 
 type ShortcutGroup = readonly [string, readonly (readonly [string, readonly string[]])[]];
@@ -19,6 +21,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     [
       ['Vybrať položku', ['↑', '↓']],
       ['Otvoriť položku', ['↵']],
+      [NEW_WORK_TITLE, NEW_WORK_KEYS],
     ],
   ],
   [

@@ -8,16 +8,17 @@ import type {
   PaperclipWorkTarget,
 } from '@relay/shared/domain';
 import { z } from 'zod';
-import { unsupportedWork } from '../../work/agent-work-error';
 import type {
   AgentWorkDecisionOf,
   AgentWorkListener,
   AgentWorkReplyOf,
   AgentWorkResumeOf,
+  AgentWorkRetryOf,
   AgentWorkSource,
   AgentWorkStartOf,
   AgentWorkStopOf,
 } from '../../work/agent-work-source';
+import { roleOf } from './agent-role';
 import { decideCommand } from './decide-command';
 import { readEarlier } from './earlier-entries';
 import { resolveTaskLink } from './paperclip-task-link';
@@ -28,10 +29,12 @@ import { PaperclipWorkWrites } from './paperclip-work-writes';
 import { replyCommand } from './reply-command';
 import { ReplyCache } from './reply-cache';
 import { isAvailable } from './responsible-agent';
+import { retryCommand } from './retry-command';
 import { startCommand } from './start-command';
 import { resumeTaskAgent, stopTask } from './task-actions';
 import { readDocument, readFile } from './task-contents';
 import { TaskReader } from './task-reader';
+import { searchTasks } from './task-search';
 import { TaskWatcher } from './task-watcher';
 import { UploadedFiles } from './uploaded-files';
 import { WorkDelivery } from './work-delivery';
@@ -58,8 +61,8 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
     signal: AbortSignal,
   ): Promise<void> {
     const reads = new PaperclipWorkReads(this.http, signal, new ReplyCache());
-    const reader = new TaskReader(reads, issueId);
     const { pulse, pace } = this;
+    const reader = new TaskReader(reads, issueId, { completeMs: pace.completeMs, now: Date.now });
     return new TaskWatcher({ reader, issueId, pulse, pace, listener }).run(signal);
   }
 
@@ -105,12 +108,13 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
     return this.waking(input.ref, () => resumeTaskAgent(input, reads, writes));
   }
 
-  retry(): Promise<AgentWorkWrite<null>> {
-    return Promise.reject(unsupportedWork());
+  retry(input: AgentWorkRetryOf<'paperclip'>, signal: AbortSignal): Promise<AgentWorkWrite<null>> {
+    const command = retryCommand(input, this.deps(signal));
+    return this.waking(input.ref, () => this.delivery.run(input.requestKey, command));
   }
 
-  search(): Promise<AgentWorkSearch> {
-    return Promise.reject(unsupportedWork());
+  search(query: string, signal: AbortSignal): Promise<AgentWorkSearch> {
+    return searchTasks(this.reads(signal), query);
   }
 
   async targets(signal: AbortSignal): Promise<PaperclipWorkTarget[]> {
@@ -124,7 +128,7 @@ export class PaperclipWorkSource implements AgentWorkSource<'paperclip'> {
           id: agent.id,
           name: agent.name,
           paused: agent.status === 'paused',
-          role: null,
+          role: roleOf(agent),
         })),
       })),
     );

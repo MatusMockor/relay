@@ -6,6 +6,8 @@ import {
   PaperclipStoredFileSchema,
   type PaperclipStoredIssue,
   PaperclipStoredIssueSchema,
+  type PaperclipWakeReceipt,
+  PaperclipWakeReceiptSchema,
 } from './paperclip-work-schemas';
 
 export interface IssueChange {
@@ -156,6 +158,19 @@ export class PaperclipWorkWrites {
 
   async resume(agentId: string): Promise<void> {
     await this.post(`/api/agents/${agentId}/resume`, {}, z.unknown());
+  }
+
+  retryRun(agentId: string, failedRunId: string): Promise<PaperclipWakeReceipt> {
+    return this.post(
+      `/api/agents/${agentId}/wakeup`,
+      {
+        source: 'on_demand',
+        triggerDetail: 'manual',
+        reason: 'retry_failed_run',
+        failedRunId,
+      },
+      PaperclipWakeReceiptSchema,
+    );
   }
 
   private post<Schema extends z.ZodType>(

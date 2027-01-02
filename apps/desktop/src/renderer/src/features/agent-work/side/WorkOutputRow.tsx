@@ -50,11 +50,12 @@ interface FileRowProps {
   readonly work: AgentWorkRef;
   readonly output: WorkFileOutput;
   readonly reachable: ReadonlySet<string>;
+  readonly onMoved?: (() => void) | undefined;
 }
 
 const NAME_ONLY = 'Služba poskytla iba názov súboru';
 
-function FileRow({ work, output, reachable }: FileRowProps) {
+function FileRow({ work, output, reachable, onMoved }: FileRowProps) {
   const { file, entryId, at } = output;
   const { busy, open } = useFileOpening(work, file);
   const text = (
@@ -73,6 +74,7 @@ function FileRow({ work, output, reachable }: FileRowProps) {
       type="button"
       title={title}
       onClick={() => {
+        onMoved?.();
         jumpToEntry(work, entryId);
       }}
     >
@@ -89,17 +91,19 @@ export interface WorkOutputRowProps {
   readonly work: AgentWorkRef;
   readonly output: AgentWorkOutput;
   readonly reachable: ReadonlySet<string>;
+  readonly onMoved?: (() => void) | undefined;
 }
 
-export function WorkOutputRow({ work, output, reachable }: WorkOutputRowProps) {
+export function WorkOutputRow({ work, output, reachable, onMoved }: WorkOutputRowProps) {
   if (output.kind === 'file') {
-    return <FileRow work={work} output={output} reachable={reachable} />;
+    return <FileRow work={work} output={output} reachable={reachable} onMoved={onMoved} />;
   }
   return (
     <button
       type="button"
       title={output.title}
       onClick={() => {
+        onMoved?.();
         setUi({ workDocument: output.key, rightNarrow: null });
       }}
     >

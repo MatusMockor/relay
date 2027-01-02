@@ -57,6 +57,7 @@ import { createAttachmentLauncherHandlers } from '../handlers/attachment-launche
 import { createAttachmentPickerHandlers } from '../handlers/attachment-picker-handlers';
 import { createMenuCommandStreamHandlers } from '../handlers/menu-command-handlers';
 import {
+  createAgentOpenStreamHandlers,
   createNotificationInvokeHandlers,
   createNotificationStreamHandlers,
 } from '../handlers/notification-handlers';
@@ -82,6 +83,7 @@ import { createLauncherHandlers, type LauncherHandlerDeps } from '../launcher/la
 import type { ServerSessions } from '../ai/remote/server-sessions';
 import type { AttachmentLauncher } from '../files/attachment-launcher';
 import type { AttachmentPicker } from '../files/attachment-picker';
+import type { AgentOpenRequests } from '../native/agents/agent-open-requests';
 import type { ContextMenuPresenter } from '../native/context-menu-presenter';
 import type { MenuCommandRequests } from '../native/menu-command-requests';
 import type { RendererView } from '../native/renderer-view';
@@ -109,6 +111,7 @@ export interface MainProcessContext {
   readonly attachmentLauncher?: AttachmentLauncher;
   readonly updates?: UpdateService;
   readonly threadOpens?: ThreadOpenRequests;
+  readonly agentOpens?: AgentOpenRequests;
   readonly menuCommands?: MenuCommandRequests;
   readonly rendererView?: RendererView;
   readonly rendererNotifications?: EventHub<NotificationRequest>;
@@ -178,6 +181,7 @@ export const composeIpc = (context: MainProcessContext): IpcRouters => ({
       optional(context.chat, createChatStreamHandlers),
       optional(context.updates, createUpdateStreamHandlers),
       optional(context.threadOpens, createNotificationStreamHandlers),
+      optional(context.agentOpens, createAgentOpenStreamHandlers),
       optional(context.menuCommands, createMenuCommandStreamHandlers),
       optional(context.fullScreen, createWindowStreamHandlers),
       optional(context.trackpadScroll, createTrackpadStreamHandlers),

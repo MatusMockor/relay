@@ -70,7 +70,7 @@ const authorOf = (
   return isMe(task, userId) ? { kind: 'me', name: 'Ty' } : { kind: 'other', name: 'Iný človek' };
 };
 
-const toFile = (file: PaperclipAttachment): AgentWorkFile => ({
+export const toFile = (file: PaperclipAttachment): AgentWorkFile => ({
   id: file.id,
   name: file.originalFilename || UNTITLED_FILE,
   size: file.byteSize ?? null,

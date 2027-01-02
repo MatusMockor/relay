@@ -10,6 +10,7 @@ import {
 } from '@relay/shared/domain';
 import type { AgentWorkAccess } from './agent-work-access';
 import { isLasting, isUnexpected, problemOf } from './agent-work-failures';
+import type { ListedRuns } from './listed-runs';
 import { ReconnectDelays } from './reconnect-delays';
 import { markDetail } from './source-mark';
 import { untilAborted, WorkInterruptedError } from './until-aborted';
@@ -20,6 +21,7 @@ export interface OpenRunDeps {
   readonly timers: Timers;
   readonly now: () => Date;
   readonly logger: Logger;
+  readonly listed: Pick<ListedRuns, 'follow' | 'leave'>;
 }
 
 type Pause = 'none' | 'delay' | 'untilRenewed';
@@ -73,6 +75,7 @@ export class OpenRun {
 
   close(): void {
     this.closing.abort();
+    this.deps.listed.leave(this.ref);
   }
 
   private async connect(renewal: AbortSignal): Promise<Pause> {
@@ -140,6 +143,9 @@ export class OpenRun {
       event.type === 'detail' ? { ...event, detail: markDetail(identity, event.detail) } : event;
     this.detail = this.changed(shown);
     this.events.publish(shown);
+    if (shown.type === 'detail') {
+      this.deps.listed.follow(shown.detail);
+    }
   }
 
   private changed(event: Extract<AgentWorkEvent, { type: 'detail' | 'entry' }>) {

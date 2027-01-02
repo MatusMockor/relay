@@ -19,9 +19,9 @@ export const useFirstLoadDone = (
   agents: NextAgents,
 ): boolean => {
   const { isPending } = useDeviceSettings();
-  const agentsRead = useAgentsRead(agents);
   const { slack } = useSourceReports();
-  const isConnecting = messages.connections.some(({ status }) => status === 'connecting');
-  const messagesKnown = slack !== 'loading' && !isConnecting;
-  return !isPending && sectionsLoading === 0 && agentsRead && messagesKnown;
+  const agentsRead = useAgentsRead(agents);
+  const isConnecting =
+    slack === 'loading' || messages.connections.some(({ status }) => status === 'connecting');
+  return !isPending && sectionsLoading === 0 && agentsRead && !isConnecting;
 };

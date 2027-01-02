@@ -15,6 +15,7 @@ import { useSearchPalette } from './use-search-palette';
 const LABELS: Readonly<Record<SearchPlace['kind'], (name: string) => string>> = {
   mail: () => 'Hľadať v pošte',
   everything: () => 'Hľadať všade',
+  agents: () => 'Hľadať v práci agentov',
   workspace: (name) => `Hľadať vo workspace ${name}`,
   conversation: (name) => `Hľadať v konverzácii ${name}`,
 };

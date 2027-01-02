@@ -14,6 +14,7 @@ import { useKeyboard } from '../keyboard/use-keyboard';
 import { useHistoryRecording } from '../history/use-history-recording';
 import { MailActionsProvider } from '../mail/MailActionsProvider';
 import { setRightOpen } from '../mail/navigation';
+import { useAgentRunOpens } from '../agent-notifications/use-agent-run-opens';
 import { useNotificationNavigation } from '../mail/use-notification-navigation';
 import { SeenRunsKeeper } from '../next/SeenRunsKeeper';
 import { AskAboutSelection } from '../quote-selection/AskAboutSelection';
@@ -48,6 +49,7 @@ function Shell() {
   useRemoteAutomationNotifications(platform);
   useTrayReporter();
   useNotificationNavigation();
+  useAgentRunOpens();
   const commit = useLayoutPersistence();
   useScopeValidation();
   useWindowTitle();

@@ -15,6 +15,7 @@ export const PAPERCLIP_WORK_ROUTES: readonly AllowedCall[] = [
   route('GET', '/api/auth/get-session'),
   route('GET', '/api/companies'),
   route('GET', `${COMPANY}/agents`),
+  route('GET', `${COMPANY}/search`, ['q', 'limit']),
   route('GET', ISSUE),
   route('GET', `/api/issues/${IDENTIFIER}`),
   route('GET', `${ISSUE}/comments`, ['order', 'limit', 'after']),
@@ -31,5 +32,5 @@ export const PAPERCLIP_WORK_ROUTES: readonly AllowedCall[] = [
   route('POST', `${COMPANY}/issues`),
   route('POST', `${COMPANY}/issues/${UUID}/attachments`),
   route('POST', `/api/heartbeat-runs/${UUID}/cancel`),
-  route('POST', `/api/agents/${UUID}/resume`),
+  route('POST', `/api/agents/${UUID}/(?:resume|wakeup)`),
 ];

@@ -8,7 +8,7 @@ import { DEFAULT_WATCH_TIMING, type WatchTiming } from './conversation-watch';
 import { HermesAgentWork } from './hermes-agent-work';
 import { HermesConnector } from './hermes-connector';
 import { HermesStoredMessages } from './hermes-stored-messages';
-import { UnrunCommands } from './unrun-commands';
+import { CommandFailures } from './command-failures';
 
 export interface HermesWorkInput {
   readonly config: HermesAgentConfig;
@@ -30,6 +30,6 @@ export const createHermesWork: HermesWorkFactory = (input) => {
     connector: new HermesConnector(tickets, config.baseUrl, lifetime),
     timing: input.timing ?? DEFAULT_WATCH_TIMING,
     now: input.now ?? (() => new Date()),
-    unrun: new UnrunCommands(messages, lifetime),
+    commands: new CommandFailures(messages, lifetime),
   });
 };
