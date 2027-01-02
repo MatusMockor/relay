@@ -7,8 +7,8 @@ const ACTS: Readonly<Record<AgentWorkDecision['kind'], string>> = {
   allowOnce: 'Povoliť raz',
   deny: 'Zamietnuť',
   answer: 'Odpovedať',
-  accept: 'Potvrdiť',
-  reject: 'Odmietnuť',
+  accept: 'Prijať návrh',
+  reject: 'Odmietnuť návrh',
 };
 
 const answersOf = (

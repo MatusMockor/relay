@@ -1,5 +1,6 @@
 import type { AgentWorkRequest } from '@relay/shared';
 import { useEffect } from 'react';
+import { SettledPresses } from '../press/SettledPresses';
 import { useOpenedWork } from '../work-context';
 import { ConfirmationRequest } from './ConfirmationRequest';
 import { goneUnsettled, keepDecisionsOn, useDecisions } from './decision-store';
@@ -48,9 +49,11 @@ export function WorkRequests({ requests, blocked }: WorkRequestsProps) {
   }, [requests, work]);
   return requests.length + gone.length === 0 ? null : (
     <div className="aw-bars" role="region" aria-label="Čaká na teba">
-      {requests.map((request) => (
-        <OneRequest key={request.id} request={request} blocked={blocked} />
-      ))}
+      <SettledPresses mark={requests.map(({ id }) => id).join('\n')} arrived={false}>
+        {requests.map((request) => (
+          <OneRequest key={request.id} request={request} blocked={blocked} />
+        ))}
+      </SettledPresses>
       {gone.map(({ requestId, state }) => (
         <GoneDecision key={requestId} requestId={requestId} state={state} />
       ))}
